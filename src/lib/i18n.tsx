@@ -152,6 +152,8 @@ const ja: Dict = {
   presentHintEnd: '終了',
   presentHintPlace: '全画面／ウィンドウ',
   presentHintLaser: 'レーザーポインター（Shift を押しながら動かすと軌跡が長く残る）',
+  // a slide's linked media (TASK-76)
+  slideMediaClose: '閉じる（Esc）',
   deckUnsupported: 'このデッキには mallow が Marp と同じようには表示しない機能が含まれています: {features}',
   'deckFeature.rawHtml': 'HTML タグ（文字として表示）',
   'deckFeature.math': '数式',
@@ -398,6 +400,8 @@ const en: Dict = {
   presentHintEnd: 'End',
   presentHintPlace: 'Full screen / window',
   presentHintLaser: 'Laser pointer (hold Shift while moving for a longer trail)',
+  // a slide's linked media (TASK-76)
+  slideMediaClose: 'Close (Esc)',
   deckUnsupported: 'This deck uses features mallow does not show the way Marp does: {features}',
   'deckFeature.rawHtml': 'HTML tags (shown as text)',
   'deckFeature.math': 'math',
