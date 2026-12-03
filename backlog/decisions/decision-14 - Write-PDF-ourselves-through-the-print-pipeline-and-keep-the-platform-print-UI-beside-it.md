@@ -157,3 +157,54 @@ this project already rejected once.
   TASK-28 apply — no harness opens a print pipeline, and the headless-Chrome
   harness does not reproduce any of the three engines' behaviour. What can be
   automated is the chord decision, which is where the print work put its tests.
+
+## Amendment — a deck shown as slides exports, and the paper comes from the view (TASK-77, 2026-12-04)
+
+The owner asked to export a Marp deck the way it looks as slides. Two things
+this decision settled do not survive that, and the rest stands.
+
+**The two entries no longer enable together.** `Export as PDF…` is enabled
+wherever the active view has registered an export target (`lib/pdf-target`):
+the markdown preview, and a deck shown as Slides while it is not being
+presented. `Print…` keeps its gate, markdown in preview, and stays disabled in
+Slides — on Linux printing is refused outright, and nothing has looked at a deck
+on the print route anywhere. The sentence "the same condition as `Print…`" above
+is therefore superseded; its reason survives in a wider form: **a view exports
+only where a print stylesheet has been written for it**, and `slides.scss` now
+carries one for decks. Rust keeps the two answers apart
+(`report_markdown_preview` and `report_pdf_export_available`).
+
+**The paper is the view's, and it reaches the platform from Rust.**
+`write_window_pdf` takes an optional paper — size and one margin, in points.
+Absent, it is the markdown paper exactly as before (A4, `print.scss`'s 16mm),
+and the markdown paper measured byte-identical after the change on macOS. A
+deck passes its slide's size at 0.75pt per CSS pixel (1280×720 → 960×540pt) and
+no margin, which is Marp's own PDF form. **It cannot come from `@page`**:
+WebKit on macOS reads `@page` only after it has computed the page box, and
+WebKitGTK does not read it on this route at all (TASK-31). The deck still adds
+an `@page` with its size and no margin for the length of the export, so an
+engine that does read it agrees with the paper rather than with `print.scss`'s
+margin.
+
+**What the deck's paper carries**, settled with the owner on 2026-12-04: one
+slide per page in slide order, each page the slide's own size, and **the
+colours on screen** — a deck viewed in a dark mode is written dark, which is
+the opposite of the markdown paper's always-light rule. That rule is
+legibility for prose printed on white; a slide prints its own ground, so the
+case it guards against does not arise. `print.scss`'s palette override skips
+`html.deck-exporting` for that reason.
+
+**WebKit lays a page out wider than the paper**, which is the one measurement
+the implementation rests on: 2026-12-04, macOS, a 960pt page laid out 1200px
+wide (the paper ×1.25, WebCore's minimum print shrink factor) and drawn at 0.8.
+A 1280px slide then lost its right edge and ran 36pt onto a second page. So the
+printed slides are sized to the page's laid-out width, and — because WebKit
+paints the HTML inside a slide's SVG at the slide's own size, which the Marpit
+polyfill corrects only for the box it measured on screen — they are laid out
+on screen at that same width before the write. Chromium lays the page out at
+its own width, so a slide keeps its size there. AppKit's `Fit` horizontal
+pagination was tried first and changed nothing.
+
+**The paper job covers it**: `--view slides` on the unattended export and
+`measure-paper --deck` check one page per slide, in order, each 960×540pt, and
+no app shell, on all three runners.

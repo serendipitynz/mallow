@@ -266,3 +266,54 @@
     0 0 10px 3px rgb(255 48 48 / 0.7);
   visibility: hidden;
 }
+
+// ---- A deck's PDF export (TASK-77) ------------------------------------------
+// `DeckPrint` lays every slide out at its own size while the export prepares —
+// out of sight, since mermaid and the WebKit SVG fix measure and an unlaid-out
+// box measures nothing — and the paper then carries those slides alone, one per
+// page, with the grounds and colours they have on screen.
+.deck-print {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  visibility: hidden;
+  pointer-events: none;
+  // The deck's CSS stays inside a paint-contained host here as in the view
+  // (decision-18 §6).
+  contain: paint;
+  // The width the print pipeline lays the page out at (`printLayoutWidth`), so
+  // the slides are measured on screen at the size they are drawn on paper.
+  width: var(--deck-print-width);
+
+  svg[data-marpit-svg] {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: var(--deck-print-aspect);
+  }
+}
+
+@media print {
+  html.deck-exporting body > :not(.deck-print) {
+    display: none;
+  }
+
+  .deck-print {
+    position: static;
+    z-index: auto;
+    visibility: visible;
+    // Inherited, so every slide's backgrounds print, whatever the engine's
+    // default drops.
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+
+    svg[data-marpit-svg] {
+      break-after: page;
+    }
+
+    svg[data-marpit-svg]:last-child {
+      break-after: auto;
+    }
+  }
+}

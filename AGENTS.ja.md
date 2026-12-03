@@ -78,9 +78,12 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   覚えていたスクロールのアンカーへ戻し続ける。
 - `components/` — Explorer/FileTree、Viewer（種別でルーティング）、MarkdownView、
   DeckView（Marp デッキのスライド表示と発表、TASK-51.2。**スライド表示中は検索・
-  アウトライン・`Print…`・`Export as PDF…` を使えない**: 検索対象を登録せず、
-  markdown プレビューの判定も立てないので、メニューの有効・無効も独自の判定なしに
-  それに従う）、
+  アウトライン・`Print…` を使えない**: 検索対象を登録せず、markdown プレビューの
+  判定も立てないので、メニューの有効・無効も独自の判定なしにそれに従う。
+  **`Export as PDF…` は発表中以外は使える**（TASK-77）: スライドの寸法を
+  ウィンドウの `lib/pdf-target` として登録するため）、
+  DeckPrint（PDF 書き出しのために全スライドを並べたもの。`<body>` から、書き出しの
+  間だけ描く。下のデッキの紙の落とし穴を見る）、
   LaserPointer（発表中のレーザーポインター、TASK-51.3。`<body>` から、`transform` で
   動かす点と canvas の軌跡として描くので、**動かしても何も再レンダリングせず、
   スライドの DOM にも触れない**。軌跡の計算は `lib/laser`）、
@@ -158,8 +161,11 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   積算・確認の要求とトリガーごとの結果と導入の同意で何が起きるか。更新の規則はここにあり、
   `useUpdater` はプラグインの呼び出しだけを持つ）、`chord`（アクセラレータの一致判定、アプリ全体の chord handler・その 3 値、
   および click event から同じ解決をする `newWindowModifierHeld`）、
-  `markdown-preview`（`Print…` と `Export as PDF…` が共有する唯一のゲートと、
-  それを 2 つのメニュー項目へ押し出す購読）、
+  `markdown-preview`（`Print…` のゲートと、それをメニュー項目へ押し出す購読）、
+  `pdf-target`（このウィンドウで `Export as PDF…` が書き出すもの: アクティブな
+  ビューが求める紙と、そのためにビューを並べ直す処理。`find-target` と同じく
+  ビューが登録する。スライドの紙と、WebKit がページを組む幅も持つ。TASK-77）、
+  `slide-svg`（Marpit の polyfill の WebKit 補正。スライド表示と書き出しで共有）、
   `link-status`（href を何と表示するか。クリックの処理と同じ判定で読む。窓ごとの
   ポインタ優先の状態。純粋関数）と `link-status-dom`（ビューが記事要素を渡す委譲の
   リスナーと、描画した HTML ビューが、フレームがリスナーを動かさないときにフレームを
@@ -269,7 +275,8 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   （Open Recent サブメニュー・`Clear Recent`・アクティブビューでゲートされる 2 項目・
   訪問履歴でゲートされる Back / Forward・ビューが検索を持つかでゲートされる Edit
   メニューの検索 3 項目）。**ゲートはどれもウィンドウごと**
-  （`report_markdown_preview`・`report_history_moves`・`report_find_available`）で、
+  （`report_markdown_preview`・`report_pdf_export_available`・`report_history_moves`・
+  `report_find_available`）で、
   メニューはそうではない。
   3 環境で何がどう違い、なぜそうなのかは下の gotcha にある。
 - `session.rs` — restored session。settings.json の `windows` キーで、quit 時に
@@ -327,7 +334,9 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   3 環境のうち 1 つだけ**だから存在する機能で、印刷を置き換えるのではなく並存する入口である
   — **Linux ではこれが紙への唯一の道**になる。`print_window` と同じ理由でウィンドウで命名した。
   3 つの分岐が共通に抱える確認事項は **`@media print` が当たるか**で（下の落とし穴を見る）、
-  それが macOS で `WKWebView.createPDF` を採らない理由でもある。
+  それが macOS で `WKWebView.createPDF` を採らない理由でもある。紙（寸法と余白、
+  単位は pt）を任意で受け取り、デッキは渡し、markdown プレビューは渡さない
+  （TASK-77）。渡さなければ従来どおり A4 と `print.scss` の余白になる。
 - `handover.rs` — OS が mallow に渡す場所（TASK-38、decision-16）。渡されたパスが何を開くかと、
   引数をパスにする手順を言う純関数 `classify` と `resolve`、single-instance のコールバック
   `relaunched`、macOS の `RunEvent::Opened` を受ける `opened`、このプロセス自身の argv を扱う
@@ -705,8 +714,9 @@ Comments と Functions の規約は機械的に検査されない。コメント
   factory にしたのは、**分類の仕方だけでなくイベントに対して何をするかを検査に載せるため** —
   分類が正しくても handler が `preventDefault` を忘れれば同じバグになり、それがまさに
   起きたことだった。`lib/print` に残るのは、それらを出したあとの残り — キーと、読むゲートと、
-  ゲートする理由である。**仕組みは PDF 書き出しの chord と共有し、フラグも同一**で、
-  それが 2 つの入口を一緒に有効・無効にし続ける（decision-14）根拠になっている。**`App` の `addEventListener` の 1 行だけはどのテストも届かない**
+  ゲートする理由である。**仕組みは PDF 書き出しの chord と共有するが、TASK-77 以降
+  ゲートは別**: スライド表示中のデッキは書き出せて印刷できないので、`Export as PDF…`
+  は `lib/pdf-target` を読む（decision-14 の追記）。**`App` の `addEventListener` の 1 行だけはどのテストも届かない**
   （スイートは設計上 DOM 無しの Node で走る）。
   **Linux の chord を閉じるのもこれ** — Rust 側で `print_window` が拒否しても
   ネイティブ binding は止まらない（あれは `print_window` を通らない）。
@@ -819,11 +829,11 @@ Comments と Functions の規約は機械的に検査されない。コメント
   既定余白 18pt から始まり、page setup の余白を 0 にすれば 0、16mm にすれば 45.4 へ
   動いた。一方 `@page` を 0・16mm・30mm と変えても PDF は 1 バイトも変わらなかった。
   だから `pdf.rs` が値の写しを持ち、テストが `print.scss` からその値を読み戻して
-  一致を確かめる。**ゲートは印刷と同一の 1 文で、
-  理由は別**: `Export as PDF…` がアクティブなビューが markdown の preview でないとき
-  disabled なのは、**印刷用スタイルが markdown 専用**だからである。だから他のビューを
-  書き出したいという要求は、入口ではなくスタイルシートを広げる要求になる
-  （decision-6 によりソースビューがその出発点）。**chord は書き出しを拒否する場面でも
+  一致を確かめる。**ゲートはアクティブなビューが対象を登録したかどうか**
+  （`lib/pdf-target`）で、markdown のプレビューと、発表中でないスライド表示のデッキが
+  登録する（TASK-77）。**ビューを書き出せるのは印刷用スタイルを書いたビューだけ**で、
+  だから他のビューを書き出したいという要求は、入口を広げる要求ではなく、そのビューの
+  印刷用スタイルを書く要求になる（decision-6 によりソースビューがその出発点）。**chord は書き出しを拒否する場面でも
   消費する** — 印刷が実測で確定させた規則で、**どのエンジンが `Ctrl+E` を持つかは未実測**、
   消費すればそれを問う必要が無くなる。**Linux の分岐は、印刷先ファイルのプリンタ名を GTK に聞く。
   英語の literal は fallback にすぎない。** WebKit は `gtk_printer_get_name` の一致で
@@ -859,6 +869,24 @@ Comments と Functions の規約は機械的に検査されない。コメント
   `report` と打った読み手は `report` について確認され、隣の `report.pdf` を黙って失いうる。**ここでも紙を見る自動検査は無い**。しかも印刷より悪い穴が 1 つある:
   **Windows の分岐は CI の `cargo check`（Rust ジョブは ubuntu）でも macOS 上のローカルでも
   コンパイルされない**ので、初回のコンパイルが実機測定の回になる。
+- **デッキの PDF は、印刷パイプラインがページを組む幅で並べる。WebKit ではそれが紙の
+  幅ではない**（TASK-77、decision-14 の追記）。紙はスライドと同じ寸法・余白なしで、
+  2 つのエンジンがこの経路で `@page` を読まないため、`lib/pdf-target` から
+  `write_window_pdf` に渡す。**WebKit はページを紙の幅（pt）×1.25 で組んでから縮小して
+  描く** — 2026-12-04 に macOS で実測し、960pt のページは 1200px 幅で組まれ 0.8 倍で
+  描かれた — ので、ピクセル指定の 1280px のスライドは右端が欠け、36pt が次のページに
+  はみ出した。AppKit の水平ページ分割 `Fit` は効果がなかった（出力は 1 バイトも
+  変わらなかった）。そこで `DeckPrint` は各スライドをコンテナの幅とスライドの縦横比で
+  決め、**書き出しの前に、同じ幅でコンテナを画面上にも組む**（`printLayoutWidth`）。
+  WebKit はスライドの SVG の中の HTML をスライド本来の寸法で描き、それを補正する
+  Marpit の polyfill は画面上で測った倍率を焼き込むため、1280px で測って 1200px で
+  印刷すると中身が 1280px のまま描かれ、下端が次のページに出た。Chromium は紙の幅で
+  ページを組むので、スライドは本来の寸法のまま。**1.25 は WebCore の
+  `printingMinimumShrinkFactor` で、実測は macOS だけ**。WebKitGTK も同じと仮定して
+  おり、違えば paper ジョブの Linux の `--deck` が落ちる（スライドの下端が次のページに
+  出る）。デッキは**画面の配色のまま**出すので、`print.scss` のライト配色は
+  `html.deck-exporting` を除外する。全スライドを並べるのは書き出しの間だけで、
+  スライド表示が DOM に持つのは普段は 1 枚のまま。
 - **絵文字。** Unicode 絵文字は `<span class="emoji">` で包み、そこだけカラー絵文字
   フォント（`$font-emoji`）を先頭にしたスタックを当てる。包まないと、本文の日本語
   フォントが持っている一部の絵文字でフォールバック競争に勝ってしまう — `:ok:` は
@@ -1394,7 +1422,8 @@ Comments と Functions の規約は機械的に検査されない。コメント
   ダイアログが返すパスは絶対パスで、固定 id はどれも英字で始まり区切り文字を
   含まない。加えて、そのフォールバック分岐は id を構築元の一覧と照合する。
   **`Print…` と `Export as PDF…` が見せる状態はウィンドウごとで、メニューはそうではない**
-  ので、`report_markdown_preview` がウィンドウ label ごとに真偽を 1 つ記録し、
+  ので、`report_markdown_preview` と `report_pdf_export_available` がそれぞれ
+  ウィンドウ label ごとに真偽を 1 つ記録し、
   項目が見せるのはフォーカスされたウィンドウの分である。単一の真偽なら、
   最後に報告したウィンドウの状態を見せることになる。**環境による打ち消しは
   印刷側だけ** — `Print…` は Linux で有効になりえず（`print.rs` が拒否するので、
@@ -1809,6 +1838,8 @@ Comments と Functions の規約は機械的に検査されない。コメント
   `handover`＝渡された答えそれぞれが何になるかと、ドロップされたどれを開くか・
   `markdown-preview`＝ゲートと、変化したときだけ通知すること（通知 1 回につき
   Rust への invoke が 1 回走る）・
+  `pdf-target`＝置き換えられた対象の解放、スライドの紙、WebKit の印刷レイアウト幅、
+  書き出しの成否によらず画面を戻すこと・
   `link-status`＝href の種類ごとの表示、スライドで `#…` が開かないこと、何も開かない
   ところで web リンクを開かないと言うこと、スライドのメディアリンク、ポインタがフォーカスに勝つこと・
   `slide-media`＝どのリンクがスライドの上に開くか（デッキが書いた `asset:` URL は
@@ -1822,7 +1853,8 @@ Comments と Functions の規約は機械的に検査されない。コメント
   `find-chord`＝3 つの chord のプラットフォームごとの割り当てと、検索のないビューでも
   消費すること・
   `print`・`pdf-export`・`new-window`・`close-window`・`explorer-toggle`＝各 chord のキー・ゲートと、
-  イベントに対して handler が何をするか（`Print…` と `Export as PDF…` が一緒に開閉すること、
+  イベントに対して handler が何をするか（スライド表示のデッキでは `Export as PDF…` が
+  開いて `Print…` は開かないこと、
   New Window には閉じるゲートが無いことを含む）・
   `settings-sync`＝順序づけと、commit が Rust へ何を送るか、Rust が stamp を
   押し上げたときにウィンドウが自分の変更をもう一度適用すること。listener と emit は
@@ -1900,7 +1932,10 @@ Comments と Functions の規約は機械的に検査されない。コメント
   `./src-tauri/target/debug/mallow --document scripts/paper/print-pagebreaks.md
   --out paper.pdf --theme light` — そして
   `node scripts/paper/measure-paper.mjs paper.pdf --os macos --theme light` が
-  その紙の合否を言う。**答えるのは数で決まることだけ**である: 最後の節があること、
+  その紙の合否を言う。**デッキには別の紙がある**（TASK-77）:
+  `--document scripts/paper/print-slides.md --view slides` でスライド表示から
+  書き出し、`measure-paper.mjs <pdf> --deck` が 1 スライド 1 ページ・順序・各ページ
+  960×540pt・アプリの外枠が無いことを確かめる。**答えるのは数で決まることだけ**である: 最後の節があること、
   9 列の表の右端の列があり、ページの右端を越えて終わる語が無いこと（TASK-36）、
   外殻の文字列が紙に出ていないこと、文字の大きさが `scripts/paper/baseline.json` の
   **その環境自身**の基準から 5% 以内であること、暴走サイズでないこと、Windows では

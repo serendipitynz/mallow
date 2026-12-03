@@ -222,7 +222,7 @@ Where the Store version keeps its settings depends on whether the `.exe` or
   the command line. See
   [Opening files from outside mallow](#opening-files-from-outside-mallow).
 - **Printing and PDF export**: print a rendered Markdown document, or write it
-  to PDF with no print dialog. See
+  — or a Marp deck shown as slides — to PDF with no print dialog. See
   [Printing and PDF export](#printing-and-pdf-export).
 - **Back and forward**: go back to a file the window showed before, in the
   view and at the scroll position you left it in. See
@@ -364,8 +364,9 @@ The restore limit, the known limitations and the rest of the detail are in
 
 ## Printing and PDF export
 
-Printing and PDF export are available only in a Markdown document's preview
-mode.
+Printing and PDF export are available in a Markdown document's preview mode.
+PDF export is also available while a Marp deck is shown as slides (not while it
+is being presented); printing is not.
 
 **Export as PDF…** (`Cmd/Ctrl+E`) asks where to save and writes the file with no
 print dialog on screen. It works on macOS, Windows and Linux.
@@ -380,6 +381,10 @@ function. Linux is not supported at present.
 
 Printing and PDF export apply a print stylesheet. Parts of the document keep the
 theme that is on screen even so — mermaid diagrams among them.
+
+A deck exported from its Slides view is written one slide per page, each page
+the size of the slide (a 16:9 slide is 960×540pt) with no margin, in the colours
+on screen — a deck viewed in a dark mode is written dark.
 
 ## Tech stack
 

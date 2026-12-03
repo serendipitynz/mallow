@@ -60,6 +60,23 @@ pub struct ExportLock(Mutex<()>);
 /// three report the same way so the command has one shape.
 type Report = Sender<Result<(), String>>;
 
+/// The paper an export asks for, in points: its size, and one margin for all
+/// four sides.
+///
+/// **It reaches the platform from here rather than from `@page`**, because two of
+/// the three engines do not take the page box from CSS on this route: WebKit on
+/// macOS reads `@page` only after it has computed the page box, and WebKitGTK does
+/// not read it at all (TASK-31). Absent, the export is the markdown preview's
+/// paper — A4 with `print.scss`'s margin — exactly as before TASK-77; a deck
+/// shown as slides passes its slide size with no margin.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Paper {
+    width_pt: f64,
+    height_pt: f64,
+    margin_pt: f64,
+}
+
 /// Write this window's PDF to `path`.
 ///
 /// Resolving means the platform reported the file written, which is what the
@@ -75,18 +92,36 @@ pub async fn write_window_pdf(
     window: tauri::WebviewWindow,
     lock: tauri::State<'_, ExportLock>,
     path: String,
+    paper: Option<Paper>,
 ) -> Result<(), String> {
     let Ok(_running) = lock.0.try_lock() else {
         return Err("an export is already running".to_string());
     };
     let path = absolute_destination(&path)?;
+    if let Some(paper) = paper {
+        usable_paper(paper)?;
+    }
     let (report, mut done) = channel::<Result<(), String>>(1);
     window
-        .with_webview(move |webview| write_pdf(webview, path, report))
+        .with_webview(move |webview| write_pdf(webview, path, paper, report))
         .map_err(|e| e.to_string())?;
     done.recv()
         .await
         .unwrap_or_else(|| Err("the PDF export ended without reporting an outcome".to_string()))?;
+    Ok(())
+}
+
+/// Refuses a paper no platform could lay a page out on, before any of the three
+/// arms sees it: each would answer it differently, and one of them silently.
+fn usable_paper(paper: Paper) -> Result<(), String> {
+    let Paper { width_pt, height_pt, margin_pt } = paper;
+    let finite = [width_pt, height_pt, margin_pt].iter().all(|v| v.is_finite());
+    if !finite || width_pt <= 0.0 || height_pt <= 0.0 || margin_pt < 0.0 {
+        return Err(format!("{width_pt}×{height_pt}pt with a {margin_pt}pt margin is not a paper"));
+    }
+    if margin_pt * 2.0 >= width_pt.min(height_pt) {
+        return Err(format!("a {margin_pt}pt margin leaves nothing of a {width_pt}×{height_pt}pt page"));
+    }
     Ok(())
 }
 
@@ -135,11 +170,11 @@ fn absolute_destination(path: &str) -> Result<String, String> {
 /// both panels are off and the disposition is save. So the export answers through
 /// a delegate, and that is why this arm has a class of its own.
 #[cfg(target_os = "macos")]
-fn write_pdf(webview: tauri::webview::PlatformWebview, path: String, report: Report) {
+fn write_pdf(webview: tauri::webview::PlatformWebview, path: String, paper: Option<Paper>, report: Report) {
     use objc2::runtime::{NSObjectProtocol, ProtocolObject};
     use objc2::sel;
-    use objc2_app_kit::{NSPrintInfo, NSPrintJobSavingURL, NSPrintSaveJob};
-    use objc2_foundation::{NSString, NSURL};
+    use objc2_app_kit::{NSPaperOrientation, NSPrintInfo, NSPrintJobSavingURL, NSPrintSaveJob};
+    use objc2_foundation::{NSSize, NSString, NSURL};
     use objc2_web_kit::WKWebView;
 
     // SAFETY: `inner()` is the WKWebView this webview is built on, and
@@ -187,7 +222,21 @@ fn write_pdf(webview: tauri::webview::PlatformWebview, path: String, report: Rep
     // trusted: `page_margin_matches_the_print_stylesheet` reads the `@page` rule
     // back out of `src/styles/print.scss`, the way `commands.rs` reads the asset
     // scope out of `tauri.conf.json`.
-    let margin = page_margin_points();
+    let margin = match paper {
+        Some(paper) => {
+            // The orientation is set to agree with the size rather than left to
+            // AppKit's reading of it, so a landscape slide is not laid out on a
+            // portrait page box.
+            info.setPaperSize(NSSize::new(paper.width_pt, paper.height_pt));
+            info.setOrientation(if paper.width_pt > paper.height_pt {
+                NSPaperOrientation::Landscape
+            } else {
+                NSPaperOrientation::Portrait
+            });
+            paper.margin_pt
+        }
+        None => page_margin_points(),
+    };
     info.setTopMargin(margin);
     info.setRightMargin(margin);
     info.setBottomMargin(margin);
@@ -327,8 +376,8 @@ mod mac_export {
 /// footer, which printing adds and CSS cannot remove, are absent from its default
 /// settings. `None` takes those defaults.
 #[cfg(target_os = "windows")]
-fn write_pdf(webview: tauri::webview::PlatformWebview, path: String, report: Report) {
-    use webview2_com::Microsoft::Web::WebView2::Win32::{ICoreWebView2PrintSettings, ICoreWebView2_7};
+fn write_pdf(webview: tauri::webview::PlatformWebview, path: String, paper: Option<Paper>, report: Report) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_7;
     use webview2_com::PrintToPdfCompletedHandler;
     use windows_core::{Interface, PCWSTR};
 
@@ -351,6 +400,21 @@ fn write_pdf(webview: tauri::webview::PlatformWebview, path: String, report: Rep
     // `PrintToPdf` reads the path during the call, so this buffer only has to
     // outlive it — but it does have to be a NUL-terminated wide string, which a
     // Rust `String` is not.
+    // **No paper keeps the settings absent**, which is what the markdown preview's
+    // paper was measured with (TASK-30); a paper of its own builds settings from
+    // the environment, with backgrounds on because a slide's ground is a
+    // background, and WebView2's header and footer off.
+    let settings = match paper {
+        None => None,
+        Some(paper) => match windows_print_settings(&printable, paper) {
+            Ok(settings) => Some(settings),
+            Err(e) => {
+                let _ = report.try_send(Err(format!("the PDF paper could not be set: {e}")));
+                return;
+            }
+        },
+    };
+
     let wide: Vec<u16> = path.encode_utf16().chain(std::iter::once(0)).collect();
     // **The closure does not receive an `HRESULT` and a `BOOL`.** webview2-com's
     // macro converts them first — `ClosureArg for HRESULT` yields
@@ -376,9 +440,7 @@ fn write_pdf(webview: tauri::webview::PlatformWebview, path: String, report: Rep
     }));
 
     // SAFETY: as above, plus `wide` outliving the call.
-    if let Err(e) =
-        unsafe { printable.PrintToPdf(PCWSTR(wide.as_ptr()), None::<&ICoreWebView2PrintSettings>, &handler) }
-    {
+    if let Err(e) = unsafe { printable.PrintToPdf(PCWSTR(wide.as_ptr()), settings.as_ref(), &handler) } {
         // The handler is not invoked when the call itself fails, so nothing else
         // would report this.
         let _ = failed.try_send(Err(e.to_string()));
@@ -396,8 +458,40 @@ fn write_pdf(webview: tauri::webview::PlatformWebview, path: String, report: Rep
 /// only way a page leaves mallow at all. So the name is read back from GTK
 /// itself (`gtk_printers`), and the literal is only the fallback for an
 /// enumeration that finds nothing.
+/// WebView2 measures its paper in inches.
+#[cfg(target_os = "windows")]
+fn windows_print_settings(
+    webview: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2_7,
+    paper: Paper,
+) -> windows_core::Result<webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2PrintSettings> {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2Environment6, COREWEBVIEW2_PRINT_ORIENTATION_PORTRAIT,
+    };
+    use windows_core::Interface;
+
+    const POINTS_PER_INCH: f64 = 72.0;
+    unsafe {
+        let settings = webview
+            .Environment()?
+            .cast::<ICoreWebView2Environment6>()?
+            .CreatePrintSettings()?;
+        settings.SetOrientation(COREWEBVIEW2_PRINT_ORIENTATION_PORTRAIT)?;
+        settings.SetPageWidth(paper.width_pt / POINTS_PER_INCH)?;
+        settings.SetPageHeight(paper.height_pt / POINTS_PER_INCH)?;
+        let margin = paper.margin_pt / POINTS_PER_INCH;
+        settings.SetMarginTop(margin)?;
+        settings.SetMarginRight(margin)?;
+        settings.SetMarginBottom(margin)?;
+        settings.SetMarginLeft(margin)?;
+        settings.SetScaleFactor(1.0)?;
+        settings.SetShouldPrintBackgrounds(true)?;
+        settings.SetShouldPrintHeaderAndFooter(false)?;
+        Ok(settings)
+    }
+}
+
 #[cfg(target_os = "linux")]
-fn write_pdf(webview: tauri::webview::PlatformWebview, path: String, report: Report) {
+fn write_pdf(webview: tauri::webview::PlatformWebview, path: String, paper: Option<Paper>, report: Report) {
     use std::cell::RefCell;
     use std::rc::Rc;
     use webkit2gtk::{glib, PrintOperation, PrintOperationExt};
@@ -426,8 +520,19 @@ fn write_pdf(webview: tauri::webview::PlatformWebview, path: String, report: Rep
     // inset: the file backend clips nothing at 0. So the stylesheet's margin is
     // copied here, as macOS copies it for a different reason, and the paper size is
     // left at the default the setup chose, which is the locale's.
-    let margin = page_margin_points();
     let page_setup = gtk::PageSetup::new();
+    let margin = match paper {
+        Some(paper) => {
+            // A custom size laid out portrait, so the page's width is the paper's
+            // width whichever way round the slide is.
+            let size =
+                gtk::PaperSize::new_custom("mallow", "mallow", paper.width_pt, paper.height_pt, gtk::Unit::Points);
+            page_setup.set_paper_size(&size);
+            page_setup.set_orientation(gtk::PageOrientation::Portrait);
+            paper.margin_pt
+        }
+        None => page_margin_points(),
+    };
     page_setup.set_top_margin(margin, gtk::Unit::Points);
     page_setup.set_right_margin(margin, gtk::Unit::Points);
     page_setup.set_bottom_margin(margin, gtk::Unit::Points);
@@ -525,6 +630,39 @@ mod gtk_printers {
             gtk_enumerate_printers(take_file_backend, (&mut found as *mut Option<String>).cast(), None, 1);
         }
         found
+    }
+}
+
+#[cfg(test)]
+mod paper_tests {
+    use super::{usable_paper, Paper};
+
+    fn paper(width_pt: f64, height_pt: f64, margin_pt: f64) -> Paper {
+        Paper { width_pt, height_pt, margin_pt }
+    }
+
+    #[test]
+    fn takes_a_slide_sized_page_with_no_margin() {
+        assert_eq!(usable_paper(paper(960.0, 540.0, 0.0)), Ok(()));
+    }
+
+    #[test]
+    fn refuses_a_page_with_no_area_or_a_negative_margin() {
+        assert!(usable_paper(paper(0.0, 540.0, 0.0)).is_err());
+        assert!(usable_paper(paper(960.0, f64::NAN, 0.0)).is_err());
+        assert!(usable_paper(paper(960.0, 540.0, -1.0)).is_err());
+    }
+
+    #[test]
+    fn refuses_a_margin_that_leaves_nothing_of_the_page() {
+        assert!(usable_paper(paper(960.0, 540.0, 270.0)).is_err());
+        assert_eq!(usable_paper(paper(960.0, 540.0, 269.0)), Ok(()));
+    }
+
+    #[test]
+    fn reads_the_frontends_spelling() {
+        let read: Paper = serde_json::from_str(r#"{"widthPt":960,"heightPt":540,"marginPt":0}"#).unwrap();
+        assert_eq!(read, paper(960.0, 540.0, 0.0));
     }
 }
 

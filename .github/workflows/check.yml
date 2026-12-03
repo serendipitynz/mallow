@@ -272,12 +272,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p paper
-          run_export() {
+          run_mallow() {
             if [ "${{ matrix.platform }}" = "linux" ]; then
-              xvfb-run -a "$MALLOW_BIN" --document "$PWD/scripts/paper/print-pagebreaks.md" --out "$1" --theme "$2"
+              xvfb-run -a "$MALLOW_BIN" "$@"
             else
-              "$MALLOW_BIN" --document "$PWD/scripts/paper/print-pagebreaks.md" --out "$1" --theme "$2"
+              "$MALLOW_BIN" "$@"
             fi
+          }
+          run_export() {
+            run_mallow --document "$PWD/scripts/paper/print-pagebreaks.md" --out "$1" --theme "$2"
           }
           status=0
           for theme in light dark; do
@@ -307,6 +310,24 @@ jobs:
             }
             measure --json > "paper/paper-${{ matrix.platform }}-$theme.json" || status=1
             measure >> "$GITHUB_STEP_SUMMARY" || true
+
+            # A Marp deck exported from its Slides view (TASK-77): one page per
+            # slide at the slide's own size, in the colours on screen.
+            deck="$PWD/paper/slides-${{ matrix.platform }}-$theme.pdf"
+            echo "### ${{ matrix.platform }} / $theme / slides" >> "$GITHUB_STEP_SUMMARY"
+            exported=0
+            run_mallow --document "$PWD/scripts/paper/print-slides.md" --out "$deck" --theme "$theme" --view slides \
+              || exported=$?
+            if [ "$exported" -ne 0 ]; then
+              echo "the unattended deck export failed (exit $exported) — no paper to measure" >> "$GITHUB_STEP_SUMMARY"
+              status=1
+              continue
+            fi
+            measure_deck() {
+              node scripts/paper/measure-paper.mjs "$deck" --deck --os ${{ matrix.platform }} --theme "$theme" "$@"
+            }
+            measure_deck --json > "paper/slides-${{ matrix.platform }}-$theme.json" || status=1
+            measure_deck >> "$GITHUB_STEP_SUMMARY" || true
           done
           exit $status
 

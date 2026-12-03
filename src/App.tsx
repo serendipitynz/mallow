@@ -34,6 +34,7 @@ import { applyOutlineOpen } from './lib/outline-pref';
 import { ancestorDirs, isInside } from './lib/path';
 import { type PathCommandOutcome, pathCommandStep } from './lib/path-command';
 import { createPdfExportChordHandler, pdfDestinationFor, runExclusiveExport } from './lib/pdf-export';
+import { getPdfTarget, isPdfExportAvailable, onPdfTargetChange, writeForTarget } from './lib/pdf-target';
 import { createPresentChordHandler, isPresentAvailable } from './lib/present';
 import { createPrintChordHandler } from './lib/print';
 import { applyProseMeasure } from './lib/prose-measure';
@@ -59,6 +60,7 @@ import {
   reportFindAvailable,
   reportHistoryMoves,
   reportMarkdownPreview,
+  reportPdfExportAvailable,
   reportWindowContent,
   showErrorDialog,
   showInfoDialog,
@@ -516,6 +518,8 @@ export default function App() {
           openTree,
           select: setSelected,
           applyTheme: (mode) => applyColorChoice({ family: 'standard', mode }),
+          showAsSlides: (path) =>
+            updateVisits((current) => rememberView(current, current.epoch, path, { mode: 'slides', anchor: null })),
         }),
       );
       return;
@@ -603,7 +607,7 @@ export default function App() {
       disposed = true;
       unlistenSettings?.();
     };
-  }, [openTree, openLocation, applyEmojiDir, applySettingChange]);
+  }, [openTree, openLocation, applyEmojiDir, applySettingChange, updateVisits]);
 
   /* ---- The restored session (TASK-12.7) -------------------------------------
      **A predicate, not a call site.** The rule is that a window says what it
@@ -903,17 +907,25 @@ export default function App() {
   }, []);
 
   /* ---- What the two gated menu items show -----------------------------------
-     The flag lives in this WebView and the menu lives in Rust, so the condition
+     The flags live in this WebView and the menu lives in Rust, so each condition
      has to be pushed rather than read. **The current value is sent at
      subscription time as well**, because React runs a child's effects before its
      parent's: a markdown preview has already published by the time this runs, so
      waiting for the next change would leave the items disabled over the first
-     document a window opens. */
+     document a window opens. `Print…` and `Export as PDF…` are reported apart
+     since TASK-77: a deck shown as slides exports and does not print. */
   useEffect(() => {
     const report = (active: boolean) =>
       void reportMarkdownPreview(active).catch((e) => console.error('Failed to report the view state', e));
     report(isMarkdownPreviewActive());
     return onMarkdownPreviewChange(report);
+  }, []);
+
+  useEffect(() => {
+    const report = (available: boolean) =>
+      void reportPdfExportAvailable(available).catch((e) => console.error('Failed to report the export state', e));
+    report(isPdfExportAvailable());
+    return onPdfTargetChange((target) => report(target !== null));
   }, []);
 
   /* ---- Print (decision-13) --------------------------------------------------
@@ -942,15 +954,18 @@ export default function App() {
      a page leaves mallow at all, since `print_window` refuses there.
 
      The chord is registered and consumed on the same terms as printing's, for the
-     same measured reason (`lib/chord`), and the gate is the same sentence for a
-     different one (`lib/pdf-export`). The destination is the reader's: nothing
-     here writes to a location they did not name. */
+     same measured reason (`lib/chord`); the gate and the paper are the active
+     view's (`lib/pdf-target`). The destination is the reader's: nothing here
+     writes to a location they did not name. */
   const exportPdf = useCallback(
     () =>
       runExclusiveExport(async () => {
         const open = selectedRef.current;
         const chosen = await pickPdfDestination(open ? pdfDestinationFor(open.path) : undefined);
-        if (!chosen) {
+        // Read after the dialog: the target is what is on screen when the write
+        // starts, and the view the dialog was opened over may have gone.
+        const target = getPdfTarget();
+        if (!chosen || !target) {
           return;
         }
         try {
@@ -960,7 +975,7 @@ export default function App() {
           // about `report` and would silently lose a `report.pdf` beside it. The
           // default name already carries `.pdf`, so this only gives up renaming
           // what the reader deliberately typed instead.
-          await writeWindowPdf(chosen);
+          await writeForTarget(target, (paper) => writeWindowPdf(chosen, paper));
         } catch (err) {
           console.error('PDF export failed', err);
           void showErrorDialog(t('pdfExportFailedTitle'), t('pdfExportFailed', { error: String(err) }));

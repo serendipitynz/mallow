@@ -183,9 +183,13 @@
   // Measured on macOS: a dark palette prints as faint text on white, because the
   // background is dropped and the palette's light ink then sits on an unprinted
   // ground. So this is legibility rather than ink.
-  :root,
-  :root[data-color-family],
-  :root[data-color-family][data-color-mode] {
+  //
+  // A deck being exported keeps the colours on screen (TASK-77): its slides
+  // carry their own grounds, which `slides.scss` prints, so a dark slide is not
+  // the faint-on-white case above.
+  :root:not(.deck-exporting),
+  :root[data-color-family]:not(.deck-exporting),
+  :root[data-color-family][data-color-mode]:not(.deck-exporting) {
     color-scheme: light;
 
     @include theme-print;

@@ -82,9 +82,13 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   remembered scroll anchor back while the content is still filling.
 - `components/` — Explorer/FileTree, Viewer (routes by file kind), MarkdownView,
   DeckView (a Marp deck's Slides view and its presentation, TASK-51.2 — **find,
-  the outline, `Print…` and `Export as PDF…` are off while Slides is shown**: it
-  registers no find target and never sets the markdown-preview gate, so the menu
-  gates follow without a gate of their own),
+  the outline and `Print…` are off while Slides is shown**: it registers no find
+  target and never sets the markdown-preview gate, so the menu gates follow
+  without a gate of their own; **`Export as PDF…` is on outside a
+  presentation** (TASK-77), because it registers its slide size as the window's
+  `lib/pdf-target`),
+  DeckPrint (every slide of a deck laid out for the PDF export, from `<body>`,
+  for the length of an export only — see the gotcha on a deck's paper below),
   LaserPointer (the presentation's laser pointer, TASK-51.3 — drawn from
   `<body>` as a dot moved by `transform` and a canvas trail, so **moving it
   re-renders nothing and never touches the slide's DOM**; its trail logic is
@@ -175,9 +179,13 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   download accumulator, and what a check request, its outcome per trigger and an
   install consent do — the updater's rules, with `useUpdater` keeping only the
   plugin calls), `chord` (accelerator matching plus the app-wide chord
-  handler and its three outcomes), `markdown-preview` (the one gate `Print…` and
-  `Export as PDF…` share, and the subscription that pushes it to their menu
-  items), `link-status` (what a link's href is shown as — read off the same test
+  handler and its three outcomes), `markdown-preview` (`Print…`'s gate, and the
+  subscription that pushes it to its menu item), `pdf-target` (what `Export as
+  PDF…` writes in this window: the paper the active view asks for and what lays
+  the view out for it, registered by the view as `find-target` is; a slide's
+  paper and the width WebKit lays a page out at — TASK-77), `slide-svg` (the
+  Marpit polyfill's WebKit fix, shared by the Slides view and the export),
+  `link-status` (what a link's href is shown as — read off the same test
   the click handlers use — and the window's pointer-over-focus state — pure) with
   `link-status-dom` (the delegated listeners a view hands its article to, and
   the poll the rendered HTML view reads its frame with where the frame runs no
@@ -297,7 +305,8 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   submenu, `Clear Recent`, the two entries gated on the active view, Back /
   Forward, gated on the visit history, and the Edit menu's three find entries,
   gated on whether the view has find. Each gate is per window
-  (`report_markdown_preview`, `report_history_moves`, `report_find_available`)
+  (`report_markdown_preview`, `report_pdf_export_available`,
+  `report_history_moves`, `report_find_available`)
   because the menu is not. See
   the gotcha below for what differs between the three platforms and why.
 - `session.rs` — the restored session: the `windows` key in settings.json, one
@@ -360,7 +369,10 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   than a replacement — **on Linux it is the only way a page leaves mallow.** Named
   for the window for the reason `print_window` is. The three arms carry the one
   thing to check first on each: whether `@media print` applies (see the gotcha
-  below), which is why macOS does not use `WKWebView.createPDF`.
+  below), which is why macOS does not use `WKWebView.createPDF`. It takes an
+  optional paper — size and margin in points — which a deck passes and the
+  markdown preview does not (TASK-77): absent, the paper is A4 with `print.scss`'s
+  margin as before.
 - `handover.rs` — locations the OS hands to mallow (TASK-38, decision-16):
   `classify` and `resolve`, the pure halves that say what a handed path opens and
   how an argument becomes one; `relaunched`, the single-instance callback;
@@ -792,9 +804,10 @@ hold rather than as an exhaustive style guide.
   covered and not only how it classifies one**: a classifier can be right while
   the handler forgets `preventDefault`, and that is precisely the bug. `lib/print`
   is what is left once those move out: the key, the gate it reads, and the reason
-  it gates. **The mechanism is shared with PDF export's chord and the flag is the
-  same one**, which is what keeps the two entries enabling and disabling together
-  (decision-14) rather than drifting. **The `addEventListener` call in `App` is the one line
+  it gates. **The mechanism is shared with PDF export's chord, and since TASK-77
+  the gate is not**: `Export as PDF…` reads `lib/pdf-target`, because a deck
+  shown as slides exports and does not print (decision-14's amendment).
+  **The `addEventListener` call in `App` is the one line
   no test reaches** — the suite runs under Node with no DOM by design. It is also what closes the chord on
   Linux, where `print_window` refusing in Rust would not stop a native binding —
   that never goes through `print_window`. **What the engine paginates is the whole `<body>`**, explorer and
@@ -925,11 +938,12 @@ hold rather than as an exhaustive style guide.
   GTK's own default margin of 18pt, it followed the setup's margins to 0 and to
   45.4, and `@page` at 0, 16mm and 30mm left the PDF byte-identical. `pdf.rs`
   therefore holds a copy of the value, and a test reads it back out of
-  `print.scss`. **The gate is printing's sentence with a different reason**:
-  `Export as PDF…` is disabled unless the active view is
-  markdown in preview because **the print stylesheet is markdown-only**, so a
-  later request to export other views is a request to widen the stylesheet, not
-  the entry (decision-6 makes the source view where that starts). **The chord is
+  `print.scss`. **The gate is whether the active view registered a target**
+  (`lib/pdf-target`): the markdown preview, and a deck shown as slides outside a
+  presentation (TASK-77). **A view exports only where a print stylesheet has been
+  written for it**, so a later request to export other views is a request to
+  write their print rules, not to widen the entry (decision-6 makes the source
+  view where that starts). **The chord is
   consumed even where the export is refused**, on printing's measured rule — and
   whether any engine binds `Ctrl+E` is unmeasured, which consuming it makes moot.
   **The Linux arm asks GTK what its print-to-file printer is called, and the
@@ -972,6 +986,28 @@ hold rather than as an exhaustive style guide.
   printing's: the Windows arm compiles under neither `cargo check` in CI (the Rust
   job is ubuntu) nor locally on macOS, so its first compile is the platform
   measurement round.
+- **A deck's PDF is laid out at the width the print pipeline lays a page out
+  at, and on WebKit that is not the paper's width** (TASK-77, decision-14's
+  amendment). The paper is the slide's own size with no margin, passed to
+  `write_window_pdf` from `lib/pdf-target` because two engines do not read
+  `@page` on this route. **WebKit lays a page out at the paper's width in points
+  ×1.25 and draws it scaled down** — measured 2026-12-04 on macOS, a 960pt page
+  laid out 1200px wide and drawn at 0.8 — so a 1280px slide sized in pixels lost
+  its right edge and ran 36pt onto a second page. AppKit's `Fit` horizontal
+  pagination changed nothing (the file came out byte-identical). So
+  `DeckPrint` sizes each slide to the container's width with the slide's aspect
+  ratio, **and lays that container out on screen at the same width before the
+  write** (`printLayoutWidth`): WebKit paints the HTML inside a slide's SVG at the
+  slide's own size, and the Marpit polyfill that corrects it bakes in a scale
+  measured on screen, so a slide measured at 1280px and printed at 1200px came
+  out with its content 1280px wide and its foot on the next page. Chromium lays
+  the page out at its own width, so a slide keeps its size there. **The 1.25 is
+  WebCore's `printingMinimumShrinkFactor`, measured on macOS only**; WebKitGTK is
+  assumed to share it, and the paper job's `--deck` run on Linux is what would
+  show otherwise (a slide's foot on the next page). The deck keeps **the colours
+  on screen**, so `print.scss`'s light palette skips `html.deck-exporting`, and
+  the slides are laid out only for the length of an export so the Slides view
+  keeps one slide in the DOM.
 - **Emoji.** Unicode emoji are wrapped in `<span class="emoji">` so CSS can put a
   colour-emoji stack (`$font-emoji`) in front for them alone. Without the wrapper
   the JP body font wins the fallback race for the few emoji it covers — `:ok:` is
@@ -1598,8 +1634,8 @@ hold rather than as an exhaustive style guide.
   is absolute while every fixed id begins with a letter and carries no separator —
   and the fallback arm checks the id against the list it built from anyway.
   **What `Print…` and `Export as PDF…` show is per window while the menu is not**,
-  so `report_markdown_preview` files one boolean per window label and the focused
-  window's is what the items display; a single boolean would show whichever window
+  so `report_markdown_preview` and `report_pdf_export_available` each file one
+  boolean per window label and the focused window's is what the items display; a single boolean would show whichever window
   last reported. **The platform veto is printing's alone** — `Print…` can never be
   enabled on Linux (`print.rs` refuses there, so an enabled entry would be a press
   with no outcome), while `Export as PDF…` is the *only* way a page leaves mallow
@@ -2062,7 +2098,9 @@ hold rather than as an exhaustive style guide.
   window opens in each of the three creation states), `handover` (what each
   handed answer becomes, and which dropped item is opened),
   `markdown-preview` (the gate, and that it notifies only on a change — one
-  invocation reaches Rust per notification), `link-status` (each kind of href,
+  invocation reaches Rust per notification), `pdf-target` (a replaced target's
+  release, a slide's paper, WebKit's print layout width, and that the screen is
+  put back whatever the write did), `link-status` (each kind of href,
   the inert `#…` on a slide, a web link inert where nothing opens it, a slide's
   media link, and the pointer winning over the focus), `slide-media` (which
   links open over the slide, an `asset:` URL the deck wrote never among them,
@@ -2078,8 +2116,8 @@ hold rather than as an exhaustive style guide.
   `find-chord` (the three chords per platform, consumed where there is no find),
   `print`,
   `pdf-export`, `new-window`, `close-window` and `explorer-toggle` (each chord's key, gate and what the handler does
-  with the event — including that `Print…` and `Export as PDF…` open and close
-  together, and that New Window has no gate to close), `settings-sync` (the
+  with the event — including that a deck shown as slides opens `Export as PDF…`
+  and not `Print…`, and that New Window has no gate to close), `settings-sync` (the
   ordering, what a commit sends Rust, and that a window applies its own change
   again when Rust raised the stamp — the listener and the emit are Tauri's),
   `outline-pref`, `prose-measure` and `source-wrap`
@@ -2157,7 +2195,10 @@ hold rather than as an exhaustive style guide.
   `./src-tauri/target/debug/mallow --document scripts/paper/print-pagebreaks.md
   --out paper.pdf --theme light` — and
   `node scripts/paper/measure-paper.mjs paper.pdf --os macos --theme light` says
-  whether that paper is right. **It answers only what a number can settle**: the
+  whether that paper is right. **A deck has a paper of its own** (TASK-77):
+  `--document scripts/paper/print-slides.md --view slides` writes it from its
+  Slides view, and `measure-paper.mjs <pdf> --deck` checks one page per slide, in
+  order, each 960×540pt, with no app shell. **It answers only what a number can settle**: the
   last section is there, the right-hand column of its nine-column table is there
   and no word ends past the page's edge (TASK-36), no shell string reached the
   page, the type is within 5%

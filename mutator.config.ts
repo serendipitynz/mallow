@@ -19,6 +19,7 @@ export default defineConfig({
     'src/lib/render-signal.ts',
     'src/lib/scroll.ts',
     'src/lib/settings.ts',
+    'src/lib/slide-svg.ts',
     'src/lib/slide-theme-folder.ts',
     'src/lib/tauri.ts',
     'src/lib/theme.ts',

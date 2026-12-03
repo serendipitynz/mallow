@@ -1,4 +1,3 @@
-import { polyfills } from '@marp-team/marpit-svg-polyfill';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -12,32 +11,20 @@ import { watchLinks } from '../lib/link-status-dom';
 import { getMarkdownConfigVersion, subscribeMarkdownConfig } from '../lib/markdown';
 import { renderMermaid } from '../lib/mermaid';
 import { dirname } from '../lib/path';
+import { setPdfTarget, slidePaper } from '../lib/pdf-target';
 import type { PresentPlace } from '../lib/present';
 import { readSlideMedia, slideMediaName } from '../lib/slide-media';
 import { clampSlide, slideStepForKey, stepSlide } from '../lib/slide-nav';
+import { applySvgFixes } from '../lib/slide-svg';
 import { getSlideThemes, reloadSlideThemes, subscribeSlideThemes } from '../lib/slide-theme-folder';
 import { MALLOW_THEME } from '../lib/slide-themes';
 import { onColorChoiceChange, onThemeChange } from '../lib/theme';
+import { DeckPrint } from './DeckPrint';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
 import { LaserPointer, type PointerSpot } from './LaserPointer';
 import { isModalOpen, onModalOpening } from './Modal';
 import { Notice } from './Notice';
 import { type OpenSlideMedia, SlideMediaOverlay } from './SlideMediaOverlay';
-
-/** WebKit paints the HTML inside Marpit's `foreignObject` at the slide's own
- *  size rather than scaled to the SVG — measured on WKWebView, TASK-51.2 — and
- *  the polyfill's fix is what puts it right. Taken from the synchronous array,
- *  which picks by engine: the asynchronous one adds a canvas test that judged the
- *  measured engine sound, and so applied nothing. Called on each change rather
- *  than through `observe()`, which re-applies it on every animation frame for
- *  the life of the page. */
-const svgFixes = polyfills();
-
-function applySvgFixes(target: ParentNode): void {
-  for (const fix of svgFixes) {
-    fix({ target });
-  }
-}
 
 interface DeckViewProps {
   source: string;
@@ -130,6 +117,7 @@ export function DeckView({
   countRef.current = count;
   const go = (next: number) => onIndex(clampSlide(next, countRef.current));
 
+  const { exporting, onExportReady } = useDeckExport(deck, presenting !== null);
   usePresentationWindow(presenting, onPresentEnd);
   const { laser, toggleLaser, lastPointer } = useLaser(presenting !== null);
   const { media, openMedia, closeMedia } = useSlideMedia(deck, current, presenting !== null);
@@ -244,6 +232,15 @@ export function DeckView({
           document.body,
         )}
       {media && <SlideMediaOverlay media={media} onClose={closeMedia} />}
+      {exporting && deck && (
+        <DeckPrint
+          slides={deck.slides}
+          css={deck.css}
+          pixels={deck.pixels}
+          mermaidFailed={mermaidFailed}
+          onReady={onExportReady}
+        />
+      )}
       {laser && <LaserPointer lastPointer={lastPointer} />}
     </div>
   );
@@ -352,6 +349,45 @@ function SlideStage({
       />
     </div>
   );
+}
+
+/** Registers the deck as what `Export as PDF…` writes (TASK-77): one page per
+ *  slide at the slide's own size, laid out by `DeckPrint` only while the export
+ *  runs. **Not while presenting** — the menu bar is out of reach in a full-screen
+ *  presentation, and the export shows a save dialog over it.
+ *
+ *  A deck that goes away before its slides are laid out — the file changing, the
+ *  view switching — rejects the preparation, so the export reports a failure
+ *  rather than waiting for a layout that will never come. */
+function useDeckExport(deck: DeckResult | null, presenting: boolean) {
+  const [exporting, setExporting] = useState(false);
+  const pending = useRef<{ resolve: () => void; reject: (error: Error) => void } | null>(null);
+  const onExportReady = useCallback(() => {
+    pending.current?.resolve();
+    pending.current = null;
+  }, []);
+
+  useEffect(() => {
+    if (!deck || presenting) {
+      return;
+    }
+    const release = setPdfTarget({
+      paper: slidePaper(deck.pixels.width, deck.pixels.height),
+      prepare: () =>
+        new Promise<() => void>((resolve, reject) => {
+          pending.current = { resolve: () => resolve(() => setExporting(false)), reject };
+          setExporting(true);
+        }),
+    });
+    return () => {
+      release();
+      pending.current?.reject(new Error('the slides changed before they were laid out for the PDF'));
+      pending.current = null;
+      setExporting(false);
+    };
+  }, [deck, presenting]);
+
+  return { exporting, onExportReady };
 }
 
 /** Puts the window in the place a presentation asks for, follows it when the

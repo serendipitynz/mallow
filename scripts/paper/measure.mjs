@@ -353,3 +353,102 @@ export function assertMarkersAreAbsentFromFixture(fixtureText) {
     );
   }
 }
+
+/** One marker per slide of `print-slides.md`, in slide order (TASK-77). Letters
+ *  rather than digits for `WIDE_TABLE_EDGE_MARKERS`' measured reason. Finding
+ *  each on its own page is what says the slides came out one per page and in
+ *  order; their count is the deck's slide count. */
+export const SLIDE_MARKERS = ['SLIDEA', 'SLIDEB', 'SLIDEC', 'SLIDED', 'SLIDEE'];
+
+/** A 16:9 slide of 1280×720 CSS pixels, at 72/96 of a point to the pixel. */
+export const SLIDE_PAGE_PT = { width: 960, height: 540 };
+
+/** How far a page may be from the slide's size: rounding in the PDF writer, not
+ *  a margin. */
+const PAGE_SIZE_SLACK_PT = 0.5;
+
+/** The pages as `pdftotext -bbox` reports them, each with its size — read
+ *  separately from the words, since a page with no text has no word to carry
+ *  its size. */
+export function parseBboxPages(xml) {
+  const pages = [];
+  for (const match of xml.matchAll(/<page\b[^>]*>/g)) {
+    const width = match[0].match(/\bwidth="([\d.]+)"/);
+    const height = match[0].match(/\bheight="([\d.]+)"/);
+    pages.push({ width: width ? Number(width[1]) : Number.NaN, height: height ? Number(height[1]) : Number.NaN });
+  }
+  return pages;
+}
+
+/** The judgement for a deck exported from its Slides view: one page per slide,
+ *  in order, each the slide's own size, and nothing of the app on any of them.
+ *
+ *  **No type-size baseline here**: the slide is laid out at its own pixel size
+ *  and the page is that size, so a scaled paper shows up as a page of the wrong
+ *  size or as a slide marker on the wrong page, both of which are checked. Whether
+ *  the slides' colours and grounds came out stays with whoever opens the PDF. */
+export function judgeDeckPaper({ os, bytes, maxBytes, pages, words }) {
+  const spaced = words.map((word) => word.text).join(' ');
+  const shell = markersPresent(spaced, SHELL_MARKERS);
+  const misplaced = SLIDE_MARKERS.filter(
+    (marker, index) => !words.some((word) => word.page === index + 1 && word.text.includes(marker)),
+  );
+  const offSize = pages
+    .map((page, index) => ({ ...page, number: index + 1 }))
+    .filter(
+      (page) =>
+        !(Math.abs(page.width - SLIDE_PAGE_PT.width) <= PAGE_SIZE_SLACK_PT) ||
+        !(Math.abs(page.height - SLIDE_PAGE_PT.height) <= PAGE_SIZE_SLACK_PT),
+    );
+
+  const checks = [
+    {
+      id: 'one-page-per-slide',
+      ok: pages.length === SLIDE_MARKERS.length,
+      detail: `${pages.length} pages for ${SLIDE_MARKERS.length} slides`,
+    },
+    {
+      id: 'slides-in-order',
+      ok: misplaced.length === 0,
+      detail:
+        misplaced.length === 0
+          ? 'each slide on its own page, in order'
+          : `not on their own page: ${misplaced.join(', ')}`,
+    },
+    {
+      id: 'slide-sized-pages',
+      ok: pages.length > 0 && offSize.length === 0,
+      detail:
+        offSize.length === 0
+          ? `every page ${SLIDE_PAGE_PT.width}×${SLIDE_PAGE_PT.height}pt`
+          : `pages not ${SLIDE_PAGE_PT.width}×${SLIDE_PAGE_PT.height}pt: ${offSize
+              .map((page) => `${page.number} (${page.width}×${page.height})`)
+              .join(', ')}`,
+    },
+    {
+      id: 'no-app-shell',
+      ok: shell.length === 0,
+      detail: shell.length === 0 ? 'no shell strings' : `shell strings on the paper: ${shell.join(', ')}`,
+    },
+    {
+      id: 'file-size',
+      ok: bytes <= maxBytes,
+      detail: `${bytes} bytes (cap ${maxBytes})`,
+    },
+  ];
+
+  if (os === 'windows') {
+    const chrome = webView2ChromeFound(words);
+    checks.push({
+      id: 'no-webview2-chrome',
+      ok: chrome.length === 0,
+      detail: chrome.length === 0 ? 'no WebView2 header or footer' : `WebView2 header/footer: ${chrome.join(', ')}`,
+    });
+  }
+
+  return {
+    ok: checks.every((check) => check.ok),
+    checks,
+    records: { pages: pages.length, pageSizes: pages, bytes },
+  };
+}

@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { ChordEvent, HandledChordEvent } from './chord';
 import { setMarkdownPreviewActive } from './markdown-preview';
 import { createPdfExportChordHandler, PDF_EXPORT_CHORD_KEY, pdfDestinationFor, runExclusiveExport } from './pdf-export';
+import { setPdfTarget, slidePaper } from './pdf-target';
 import { createPrintChordHandler } from './print';
 
 function harness(onMac = true) {
@@ -30,16 +31,20 @@ function harness(onMac = true) {
 }
 
 describe('the PDF export chord', () => {
-  beforeEach(() => {
+  const releases: (() => void)[] = [];
+  afterEach(() => {
     setMarkdownPreviewActive(false);
+    for (const release of releases.splice(0)) {
+      release();
+    }
   });
 
   it('is CmdOrCtrl+E', () => {
     expect(PDF_EXPORT_CHORD_KEY).toBe('e');
   });
 
-  it('exports where a markdown preview is on screen', () => {
-    setMarkdownPreviewActive(true);
+  it('exports where the active view registered a target', () => {
+    releases.push(setPdfTarget({ paper: null }));
     const { calls, fire } = harness();
     fire({ metaKey: true });
     expect(calls).toEqual({ prevented: 1, exported: 1 });
@@ -48,24 +53,23 @@ describe('the PDF export chord', () => {
   /* Whether any of the three engines binds Ctrl+E is unmeasured, and consuming
      the chord is what means it never has to be answered — the rule printing paid
      for with a `.csv` that WebView2 printed. */
-  it('consumes the chord without exporting where no markdown preview is on screen', () => {
+  it('consumes the chord without exporting where no view registered a target', () => {
     const { calls, fire } = harness();
     fire({ metaKey: true });
     expect(calls).toEqual({ prevented: 1, exported: 0 });
   });
 
   it('leaves the print chord alone', () => {
-    setMarkdownPreviewActive(true);
+    releases.push(setPdfTarget({ paper: null }));
     const { calls, fire } = harness();
     fire({ key: 'p', metaKey: true });
     expect(calls).toEqual({ prevented: 0, exported: 0 });
   });
 
-  /* decision-14 requires the two entries to enable and disable together, which is
-     a property of them reading one flag rather than each keeping its own. A copy
-     would pass every other test in both files and drift on the first view that
-     set one and not the other. */
-  it('opens and closes with the print chord, on the one gate both read', () => {
+  /* The two entries enabled and disabled together until TASK-77 (decision-14's
+     amendment): a deck shown as slides exports and does not print, so each reads
+     its own gate, and a view can open one without the other. */
+  it('opens for a deck shown as slides while the print chord stays closed', () => {
     const calls = { printed: 0, exported: 0 };
     const printChord = createPrintChordHandler({
       onMac: true,
@@ -88,15 +92,15 @@ describe('the PDF export chord', () => {
     press('e');
     expect(calls).toEqual({ printed: 0, exported: 0 });
 
-    setMarkdownPreviewActive(true);
+    const release = setPdfTarget({ paper: slidePaper(1280, 720) });
     press('p');
     press('e');
-    expect(calls).toEqual({ printed: 1, exported: 1 });
+    expect(calls).toEqual({ printed: 0, exported: 1 });
 
-    setMarkdownPreviewActive(false);
+    release();
     press('p');
     press('e');
-    expect(calls).toEqual({ printed: 1, exported: 1 });
+    expect(calls).toEqual({ printed: 0, exported: 1 });
   });
 });
 

@@ -13,6 +13,10 @@
 //                                        [--theme light|dark] [--json]
 //                                        [--baseline-key <key>]
 //                                        [--baseline <path>] [--max-bytes <n>]
+//                                        [--deck]
+//
+// `--deck` measures `print-slides.md` exported from its Slides view (TASK-77):
+// one page per slide, in order, each the slide's own size.
 //
 // Exit codes: 0 every check passed, 1 a check failed, 3 it could not measure
 // (poppler missing, unreadable PDF) — the same three-way split the unattended
@@ -23,7 +27,13 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertMarkersAreAbsentFromFixture, judgePaper, parseBboxWords } from './measure.mjs';
+import {
+  assertMarkersAreAbsentFromFixture,
+  judgeDeckPaper,
+  judgePaper,
+  parseBboxPages,
+  parseBboxWords,
+} from './measure.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..', '..');
@@ -32,6 +42,7 @@ const FIXTURE = resolve(here, 'print-pagebreaks.md');
 // beside this script exists at all — CI can only read the copy. Keeping the two
 // in step is this script's job, so it says so rather than letting them drift.
 const FIXTURE_ORIGIN = resolve(repoRoot, '_sandbox', 'samples', 'print-pagebreaks.md');
+const DECK_FIXTURE = resolve(here, 'print-slides.md');
 
 const DEFAULT_MAX_BYTES = 10 * 1024 * 1024;
 const PLATFORMS = ['macos', 'windows', 'linux'];
@@ -53,12 +64,14 @@ const POPPLER_HINT = `poppler is required (pdfinfo, pdftotext):
   Windows  winget install --id oschwartz10612.Poppler  (or scoop install poppler)`;
 
 function parseArgs(argv) {
-  const args = { json: false, maxBytes: DEFAULT_MAX_BYTES, baseline: resolve(here, 'baseline.json') };
+  const args = { json: false, deck: false, maxBytes: DEFAULT_MAX_BYTES, baseline: resolve(here, 'baseline.json') };
   const rest = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--json') {
       args.json = true;
+    } else if (arg === '--deck') {
+      args.deck = true;
     } else if (
       arg === '--os' ||
       arg === '--theme' ||
@@ -171,6 +184,30 @@ function checkFixtureCopy() {
   }
 }
 
+function checkDeckFixture() {
+  if (!existsSync(DECK_FIXTURE)) {
+    fail(3, `the deck fixture is missing: ${DECK_FIXTURE}`);
+  }
+  try {
+    assertMarkersAreAbsentFromFixture(readFileSync(DECK_FIXTURE, 'utf8'));
+  } catch (error) {
+    fail(3, error.message);
+  }
+}
+
+function renderDeck(result, args) {
+  const rows = result.checks.map((check) => `| ${check.ok ? '✓' : '✗'} | ${check.id} | ${check.detail} |`).join('\n');
+  return [
+    `**${args.os} / ${args.theme} / slides** — ${result.ok ? 'PASS' : 'FAIL'}`,
+    '',
+    '| | check | detail |',
+    '|---|---|---|',
+    rows,
+    '',
+    `records: pages ${result.records.pages}, ${result.records.bytes} bytes`,
+  ].join('\n');
+}
+
 function pageSizeOf(info) {
   const line = info.split('\n').find((row) => row.startsWith('Page size:'));
   return line ? line.replace('Page size:', '').trim() : 'unknown';
@@ -209,6 +246,25 @@ if (!args.pdf) {
 if (!existsSync(args.pdf)) {
   fail(3, `no such PDF: ${args.pdf}`);
 }
+if (args.deck) {
+  checkDeckFixture();
+  requirePoppler();
+  const bbox = poppler('pdftotext', ['-bbox', args.pdf, '-']);
+  const result = judgeDeckPaper({
+    os: args.os,
+    bytes: statSync(args.pdf).size,
+    maxBytes: args.maxBytes,
+    pages: parseBboxPages(bbox),
+    words: parseBboxWords(bbox),
+  });
+  process.stdout.write(
+    args.json
+      ? `${JSON.stringify({ os: args.os, theme: args.theme, view: 'slides', pdf: args.pdf, ...result }, null, 2)}\n`
+      : `${renderDeck(result, args)}\n`,
+  );
+  process.exit(result.ok ? 0 : 1);
+}
+
 checkFixtureCopy();
 requirePoppler();
 

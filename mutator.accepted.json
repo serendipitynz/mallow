@@ -15,6 +15,10 @@
     "reason": "Equivalent: at end of input the separator step moves i past n and the second i >= n check breaks with the same table.",
     "where": "src/lib/delimited.ts:170:9 i >= n -> i > n"
   },
+  "1v5qes5ohz4": {
+    "reason": "Equivalent: slidePixels falls back to 16:9 for any text without an svg viewBox, so a deck with no first slide gets the same pixels whether it hands over '' or another string.",
+    "where": "src/lib/deck.ts:374:47 '' -> 'Stryker was here!'"
+  },
   "1voyw93seoc": {
     "reason": "Equivalent: at end 0, charCodeAt(-1) is NaN, which is neither LF nor CR, so the loop breaks there either way.",
     "where": "src/lib/source-cap.ts:27:10 end > 0 -> end >= 0"

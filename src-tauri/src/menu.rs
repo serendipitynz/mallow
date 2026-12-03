@@ -103,7 +103,7 @@ const NO_RECENT_TEXT: &str = "No Recent Folders";
 /// The parts of the menu that change after it is built, plus what they change
 /// from.
 ///
-/// `previews`, `moves` and `finds` are **per window** because the menu is not: one
+/// `previews`, `exports`, `moves` and `finds` are **per window** because the menu is not: one
 /// menu bar serves whichever window is focused on macOS, so `Print…`, `Export as
 /// PDF…`, Back, Forward and the three find entries have to show the focused
 /// window's answer and change as focus moves. A single value would show whichever
@@ -118,6 +118,8 @@ pub struct MenuState {
     find: [MenuItem<Wry>; 3],
     /// window label → whether that window's active view is a markdown preview.
     previews: Mutex<HashMap<String, bool>>,
+    /// window label → whether that window's active view can be exported as PDF.
+    exports: Mutex<HashMap<String, bool>>,
     /// window label → where that window's visit history can move.
     moves: Mutex<HashMap<String, HistoryMoves>>,
     /// window label → whether that window's active view has find.
@@ -373,10 +375,10 @@ fn fill_recent(app: &AppHandle, state: &MenuState, folders: &[String]) -> tauri:
 }
 
 /// Record whether this window's active view is a markdown preview, and show the
-/// answer on the two entries gated on it if this window is the focused one.
+/// answer on `Print…` if this window is the focused one.
 ///
 /// **The condition stays where it is measured.** `MarkdownView` publishes it to
-/// `lib/markdown-preview`, which is what the two chords read; this is a second
+/// `lib/markdown-preview`, which is what the print chord reads; this is a second
 /// reader of that same flag rather than a second definition of it, because the
 /// menu lives in a process that cannot see the DOM.
 ///
@@ -394,6 +396,29 @@ pub fn report_markdown_preview(active: bool, window: Window) -> Result<(), Strin
         .lock()
         .map_err(|e| e.to_string())?
         .insert(window.label().to_string(), active);
+    apply_focused_gates(app);
+    Ok(())
+}
+
+/// Record whether this window's active view can be exported as PDF, and show the
+/// answer on `Export as PDF…` if this window is the focused one.
+///
+/// **Apart from `report_markdown_preview` since TASK-77**: a deck shown as slides
+/// exports and does not print, so the two entries no longer share one answer.
+/// Whether a view exports is decided in the frontend (`lib/pdf-target`: the view
+/// registers what it exports), and like the other reports this answers `Ok` where
+/// there is no menu.
+#[tauri::command]
+pub fn report_pdf_export_available(available: bool, window: Window) -> Result<(), String> {
+    let app = window.app_handle();
+    let Some(state) = app.try_state::<MenuState>() else {
+        return Ok(());
+    };
+    state
+        .exports
+        .lock()
+        .map_err(|e| e.to_string())?
+        .insert(window.label().to_string(), available);
     apply_focused_gates(app);
     Ok(())
 }
@@ -438,7 +463,7 @@ pub fn report_find_available(available: bool, window: Window) -> Result<(), Stri
 }
 
 /// Enable or disable every entry gated per window — `Print…` and `Export as PDF…`
-/// on the active view, Back and Forward on the visit history, the find entries on
+/// on the active view, each on its own report, Back and Forward on the visit history, the find entries on
 /// whether the view has find — from the focused window's reported state.
 pub fn apply_focused_gates(app: &AppHandle) {
     let Some(state) = app.try_state::<MenuState>() else {
@@ -450,6 +475,10 @@ pub fn apply_focused_gates(app: &AppHandle) {
         (Some(label), Ok(previews)) => previews.get(label).copied().unwrap_or(false),
         _ => false,
     };
+    let export = match (label, state.exports.lock()) {
+        (Some(label), Ok(exports)) => exports.get(label).copied().unwrap_or(false),
+        _ => false,
+    };
     let moves = match (label, state.moves.lock()) {
         (Some(label), Ok(moves)) => moves.get(label).copied().unwrap_or_default(),
         _ => HistoryMoves::default(),
@@ -459,7 +488,7 @@ pub fn apply_focused_gates(app: &AppHandle) {
         _ => false,
     };
     let _ = state.print.set_enabled(active && PRINTING_IS_REACHABLE);
-    let _ = state.export_pdf.set_enabled(active);
+    let _ = state.export_pdf.set_enabled(export);
     let _ = state.back.set_enabled(moves.back);
     let _ = state.forward.set_enabled(moves.forward);
     for item in &state.find {
@@ -475,6 +504,9 @@ pub fn drop_window_gate(window: &Window) {
     };
     if let Ok(mut previews) = state.previews.lock() {
         previews.remove(window.label());
+    }
+    if let Ok(mut exports) = state.exports.lock() {
+        exports.remove(window.label());
     }
     if let Ok(mut moves) = state.moves.lock() {
         moves.remove(window.label());
@@ -671,6 +703,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         forward,
         find,
         previews: Mutex::new(HashMap::new()),
+        exports: Mutex::new(HashMap::new()),
         moves: Mutex::new(HashMap::new()),
         finds: Mutex::new(HashMap::new()),
     });
