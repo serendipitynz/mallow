@@ -20,6 +20,11 @@ export function LinkStatus() {
         </span>
       )}
       {destination.kind === 'inert' && <span className="link-status__note">{t('linkDoesNotOpen')}</span>}
+      {destination.kind === 'media' && (
+        <span className="link-status__note">
+          {t(destination.media === 'video' ? 'linkPlaysVideo' : 'linkEnlargesImage')}
+        </span>
+      )}
     </div>
   );
 }

@@ -84,6 +84,10 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   LaserPointer（発表中のレーザーポインター、TASK-51.3。`<body>` から、`transform` で
   動かす点と canvas の軌跡として描くので、**動かしても何も再レンダリングせず、
   スライドの DOM にも触れない**。軌跡の計算は `lib/laser`）、
+  SlideMediaOverlay（スライドのリンク先の画像・動画をスライドの上に重ねて開く、
+  TASK-76。`<body>` からレーザーポインターの下に描く。ウィンドウの keydown を
+  キャプチャ段階で聞き、受け持つキーを preventDefault する。`DeckView` のリスナーは
+  preventDefault 済みのキーを扱わないので、これが開いている間スライドのキーを止める）、
   ConfigView/ConfigTree、SourceView（共通・行番号付き）、TableView（csv/tsv）、
   XmlView/XmlTree（xml/plist/xsd/xsl）、HtmlView（sandbox 付き srcdoc フレーム +
   ソース切替）、ErrorBanner（構文エラー表示の共通部品）、MermaidView、
@@ -113,6 +117,9 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   ファイルがテーマかを postcss で読み、デッキの CSS として走査する。純粋関数で、必要時に
   読み込む）、`slide-theme-folder`（スライドテーマのフォルダと既定のテーマの設定を、
   設定モーダルとスライド表示の両方が読むストアとして持つ。Tauri 側、decision-19）、
+  `slide-media`（どのスライドリンクが画像・動画をスライドの上に開くか、そのために
+  描画が書いて読み戻す印。純粋関数で、ビューとステータスバーが描画器を読み込まずに
+  読めるよう `deck` から分けてある。TASK-76）、
   `slide-nav`（キーでスライドがどこへ動くか）、`laser`（レーザーポインターの
   キーと軌跡の寿命。純粋関数）、`present`（発表の
   コードとウィンドウの発表者）、`code-side`（スライドのコードブロックを Shiki のどちらの
@@ -581,6 +588,16 @@ Comments と Functions の規約は機械的に検査されない。コメント
   テーマのファイルがあるディレクトリから解決し、Marpit が同じ `contain: paint` の器へ
   スコープする。走査で除去したものはデッキの通知ではなく、設定のそのテーマの横に出す。
   mallow 自身のスライドテーマと kinari の写しはアプリの CSS なので走査しない。
+  **スライド上の画像・動画へのリンクは、それをスライドの上に重ねて開く**（TASK-76、
+  decision-18 の追記）。文書のリンクで `http(s)` 以外が何かをするのはこれだけ。対象は
+  描画時に `lib/slide-media` が決める: デッキの画像と同じく `rewriteRef` がデッキからの
+  相対パスとして解決でき、拡張子が画像か動画の href。描画が種類と自分で作った `asset:`
+  URL を `<a>` に `data-media-kind` / `data-media-src` として書き、**デッキはこれを
+  自分で書けない**（`html: false` で描画するため）。デッキが書いた `asset:` URL や
+  `asset.localhost` のホストは local と判定されないので対象にならず、開かないまま。
+  ビューは印を読むだけで、自分で href を解決しない。`watchLinks` が印を読むのは
+  指定されたとき（`slideMedia`）だけ — 描画 HTML 表示のフレームもここを通り、そこでは
+  文書が同じ属性を書けるため。
 - **未信頼 HTML の境界**（描画表示。decision-3 を decision-9・decision-10 が改訂。README
   の "セキュリティ" 参照）: 文書は `sandbox="allow-same-origin"` かつ `allow-scripts`
   **無し**の iframe へ `srcdoc` で流し込む。文書中のスクリプトは一切実行されない一方、
@@ -1793,7 +1810,9 @@ Comments と Functions の規約は機械的に検査されない。コメント
   `markdown-preview`＝ゲートと、変化したときだけ通知すること（通知 1 回につき
   Rust への invoke が 1 回走る）・
   `link-status`＝href の種類ごとの表示、スライドで `#…` が開かないこと、何も開かない
-  ところで web リンクを開かないと言うこと、ポインタがフォーカスに勝つこと・
+  ところで web リンクを開かないと言うこと、スライドのメディアリンク、ポインタがフォーカスに勝つこと・
+  `slide-media`＝どのリンクがスライドの上に開くか（デッキが書いた `asset:` URL は
+  決して含まない）と、印の読み戻し・
   `file-status`＝サイズと日時の書式、行数がソース表示と一致すること、もう表示していない
   ファイルへの遅れた答えを捨てること・
   `char-count`＝何を 1 文字と数えるか、改行を除くこと、区切りで処理を返すことと止まること・

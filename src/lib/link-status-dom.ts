@@ -1,4 +1,5 @@
 import { clearLinkStatus, describeLink, type LinkDestination, setFocusedLink, setHoveredLink } from './link-status';
+import { readSlideMedia } from './slide-media';
 
 /** Reports the link under the pointer and the link holding the focus inside
  *  `root` to the status bar, until the returned function is called — which also
@@ -11,6 +12,10 @@ export function watchLinks(
   root: HTMLElement,
   options: {
     fragmentsMove: boolean;
+    /** Whether a link's slide-media mark is read (TASK-76). Only the Slides view
+     *  sets it: the rendered HTML view listens here too, and a document there can
+     *  write the same attributes, which its click handler never acts on. */
+    slideMedia?: boolean;
     /** The heading a fragment lands on, where the view resolves fragments by a
      *  rule of its own; by default an element with that id inside `root`. */
     headingText?: (id: string) => string | null;
@@ -32,11 +37,11 @@ export function watchLinks(
     }
     // Wherever this listens, the view's own click handler runs as well, and that
     // handler is what opens `http(s)`.
-    return describeLink(anchor.getAttribute('href') ?? '', {
-      fragmentsMove: options.fragmentsMove,
-      webOpens: true,
-      headingText,
-    });
+    return describeLink(
+      anchor.getAttribute('href') ?? '',
+      { fragmentsMove: options.fragmentsMove, webOpens: true, headingText },
+      options.slideMedia ? (readSlideMedia(anchor)?.kind ?? null) : null,
+    );
   };
 
   // `pointerover` reaches every element the pointer enters, so moving off a link

@@ -90,6 +90,27 @@ describe('renderDeck — images (decision-17 on the token)', () => {
   });
 });
 
+describe('renderDeck — media links (TASK-76)', () => {
+  it('marks a link to a video or an image beside the deck with the URL mallow built', async () => {
+    const { slides } = await renderDeck(
+      deck('[![PlayStation h:150](./logo.png)](./opening.mov)\n\n[big](shots/a.jpg)\n'),
+      { images },
+    );
+    expect(slides[0]).toContain('data-media-kind="video"');
+    expect(slides[0]).toContain(`data-media-src="asset://localhost/${encodeURIComponent('/talks/deck/opening.mov')}"`);
+    expect(slides[0]).toContain('data-media-kind="image"');
+    expect(slides[0]).toContain('href="./opening.mov"');
+  });
+
+  it('leaves every other link unmarked, an asset: URL the deck wrote included', async () => {
+    const { slides } = await renderDeck(
+      deck('[a](notes.md) [b](https://example.com/x.mp4) [c](asset://localhost/%2Ftmp%2Fx.mov)\n'),
+      { images },
+    );
+    expect(slides[0]).not.toContain('data-media-');
+  });
+});
+
 describe('renderDeck — deck CSS (decision-18 §6)', () => {
   it('applies a style tag scoped to the slides, and its url() under decision-17', async () => {
     const { css } = await renderDeck(deck('<style>\nh1 { color: red; background: url(bg.png) }\n</style>\n\n# One\n'), {

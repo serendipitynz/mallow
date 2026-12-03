@@ -59,6 +59,12 @@ describe('describeLink', () => {
     // Only a leading scheme counts: a relative path naming a URL does not open.
     expect(describeLink('./https://example.com', preview).kind).toBe('inert');
   });
+
+  it("describes a slide's media link by what a click opens, ahead of every other rule", () => {
+    expect(describeLink('./cm.mov', slide, 'video')).toEqual({ kind: 'media', media: 'video', text: './cm.mov' });
+    expect(describeLink('big.png', slide, 'image')).toEqual({ kind: 'media', media: 'image', text: 'big.png' });
+    expect(describeLink('./cm.mov', slide)).toEqual({ kind: 'inert', text: './cm.mov' });
+  });
 });
 
 describe('link status', () => {

@@ -13,6 +13,7 @@ import { getMarkdownConfigVersion, subscribeMarkdownConfig } from '../lib/markdo
 import { renderMermaid } from '../lib/mermaid';
 import { dirname } from '../lib/path';
 import type { PresentPlace } from '../lib/present';
+import { readSlideMedia, slideMediaName } from '../lib/slide-media';
 import { clampSlide, slideStepForKey, stepSlide } from '../lib/slide-nav';
 import { getSlideThemes, reloadSlideThemes, subscribeSlideThemes } from '../lib/slide-theme-folder';
 import { MALLOW_THEME } from '../lib/slide-themes';
@@ -21,6 +22,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from './icons';
 import { LaserPointer, type PointerSpot } from './LaserPointer';
 import { isModalOpen, onModalOpening } from './Modal';
 import { Notice } from './Notice';
+import { type OpenSlideMedia, SlideMediaOverlay } from './SlideMediaOverlay';
 
 /** WebKit paints the HTML inside Marpit's `foreignObject` at the slide's own
  *  size rather than scaled to the SVG — measured on WKWebView, TASK-51.2 — and
@@ -130,6 +132,7 @@ export function DeckView({
 
   usePresentationWindow(presenting, onPresentEnd);
   const { laser, toggleLaser, lastPointer } = useLaser(presenting !== null);
+  const { media, openMedia, closeMedia } = useSlideMedia(deck, current, presenting !== null);
 
   /* One listener for both layouts. Outside a presentation a key typed into a
      field, or Space on a button (which presses it), is left where it was going;
@@ -181,6 +184,7 @@ export function DeckView({
       css={deck?.css ?? ''}
       presenting={presenting !== null}
       onAdvance={() => go(indexRef.current + 1)}
+      onOpenMedia={openMedia}
       mermaidFailed={mermaidFailed}
     />
   );
@@ -239,6 +243,7 @@ export function DeckView({
           </>,
           document.body,
         )}
+      {media && <SlideMediaOverlay media={media} onClose={closeMedia} />}
       {laser && <LaserPointer lastPointer={lastPointer} />}
     </div>
   );
@@ -249,12 +254,14 @@ function SlideStage({
   css,
   presenting,
   onAdvance,
+  onOpenMedia,
   mermaidFailed,
 }: {
   html: { __html: string };
   css: string;
   presenting: boolean;
   onAdvance: () => void;
+  onOpenMedia: (media: OpenSlideMedia) => void;
   mermaidFailed: (message: string) => string;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -281,7 +288,7 @@ function SlideStage({
     if (!host || !html.__html || presenting) {
       return;
     }
-    return watchLinks(host, { fragmentsMove: false });
+    return watchLinks(host, { fragmentsMove: false, slideMedia: true });
   }, [html, presenting]);
 
   /* A family change can repaint a ground without changing the drawn side, so the
@@ -303,15 +310,19 @@ function SlideStage({
     };
   }, [html, css]);
 
-  /* Links follow the preview's rule: `http(s)` opens in the OS browser and every
-     other destination is inert, since a slide has nowhere in the app to go. A
-     click anywhere else in a presentation advances. */
+  /* Links follow the preview's rule — `http(s)` opens in the OS browser and every
+     other destination is inert — except one the renderer marked as an image or a
+     video beside the deck, which opens over the slide (TASK-76). A click anywhere
+     else in a presentation advances. */
   const onClick = (event: React.MouseEvent) => {
     const anchor = (event.target as HTMLElement).closest('a');
     if (anchor) {
       event.preventDefault();
       const href = anchor.getAttribute('href') ?? '';
-      if (/^https?:\/\//i.test(href)) {
+      const media = readSlideMedia(anchor);
+      if (media) {
+        onOpenMedia({ ...media, name: slideMediaName(href), opener: anchor });
+      } else if (/^https?:\/\//i.test(href)) {
         void openUrl(href).catch((err) => console.error('openUrl failed', err));
       }
       return;
@@ -406,6 +417,24 @@ function usePresentationWindow(presenting: PresentPlace | null, onPresentEnd: ()
       .setFullscreen(presenting === 'fullscreen')
       .catch((e) => console.error('Failed to change full screen', e));
   }, [presenting]);
+}
+
+/** The slide media overlay's state (TASK-76). It closes when what it was opened
+ *  from goes: another slide, a re-rendered deck, a presentation starting or
+ *  ending — each replaces the link the focus would go back to, where moving a
+ *  presentation between full screen and the window does not — and a modal
+ *  opening, which would otherwise sit under it. */
+function useSlideMedia(
+  deck: DeckResult | null,
+  current: number,
+  presenting: boolean,
+): { media: OpenSlideMedia | null; openMedia: (media: OpenSlideMedia) => void; closeMedia: () => void } {
+  const [media, setMedia] = useState<OpenSlideMedia | null>(null);
+  const closeMedia = useCallback(() => setMedia(null), []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each is a change that replaces the slide's links.
+  useEffect(() => setMedia(null), [deck, current, presenting]);
+  useEffect(() => onModalOpening(closeMedia), [closeMedia]);
+  return { media, openMedia: setMedia, closeMedia };
 }
 
 /** The laser pointer's switch (TASK-51.3). Off whenever a presentation is not

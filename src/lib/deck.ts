@@ -9,6 +9,7 @@ import { walkDeckCss } from './deck-css';
 import type { RefResolver } from './html-doc';
 import { KINARI } from './kinari';
 import { createMarkdownIt, getMarkdownConfigVersion, localImageSrc, resetHeadingState } from './markdown';
+import { SLIDE_MEDIA_KIND_ATTR, SLIDE_MEDIA_SRC_ATTR, slideMediaLink } from './slide-media';
 import { type DeckTheme, type DeckThemes, MALLOW_THEME, NO_DECK_THEMES } from './slide-themes';
 
 /** Marp's own two sizes, in CSS pixels (decision-18 §4). */
@@ -51,7 +52,8 @@ export interface DeckResult {
 
 export interface DeckOptions {
   /** How an image path relative to the document becomes a loadable URL, for
-   *  `![](…)`, `![bg](…)` and every URL in the deck's CSS alike. */
+   *  `![](…)`, `![bg](…)` and every URL in the deck's CSS alike, and for a
+   *  link to an image or a video beside the deck (`lib/slide-media`). */
   images?: RefResolver;
   /** The folder themes and the default-theme preference; mallow's slide theme
    *  and kinari alone when absent. Renderers are cached per value, so pass the
@@ -218,6 +220,12 @@ function createRenderer(md: MarkdownIt, set: DeckThemes, size: string | null): D
         // `src` unconditionally, and an empty URL fetches nothing.
         const src = String(token.attrGet('src') ?? '');
         token.attrSet('src', localImageSrc(src, record.images) ?? '');
+      } else if (token.type === 'link_open') {
+        const media = slideMediaLink(String(token.attrGet('href') ?? ''), record.images);
+        if (media) {
+          token.attrSet(SLIDE_MEDIA_KIND_ATTR, media.kind);
+          token.attrSet(SLIDE_MEDIA_SRC_ATTR, media.src);
+        }
       }
     }
     return true;
