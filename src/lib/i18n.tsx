@@ -126,6 +126,8 @@ const ja: Dict = {
   mermaidFailed: '図を描画できませんでした: {message}',
   linkMovesTo: '移動: {target}',
   linkDoesNotOpen: '開きません',
+  linkPlaysVideo: 'クリックで動画を再生',
+  linkEnlargesImage: 'クリックで画像を拡大',
   // file status (TASK-69)
   fileModified: '更新 {date}',
   fileModifiedUnknown: '更新 不明',
@@ -370,6 +372,8 @@ const en: Dict = {
   mermaidFailed: 'The diagram could not be drawn: {message}',
   linkMovesTo: 'Go to: {target}',
   linkDoesNotOpen: 'Does not open',
+  linkPlaysVideo: 'Click to play the video',
+  linkEnlargesImage: 'Click to enlarge the image',
   // file status (TASK-69)
   fileModified: 'Modified {date}',
   fileModifiedUnknown: 'Modified unknown',

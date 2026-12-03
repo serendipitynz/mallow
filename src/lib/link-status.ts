@@ -2,10 +2,15 @@
  *  focus (TASK-68): where it goes, or that pressing it does nothing. One per
  *  window, since each window is its own WebView and holds its own module state. */
 
+import type { SlideMediaKind } from './slide-media';
+
 export type LinkDestination =
   | { kind: 'web'; text: string }
   | { kind: 'fragment'; text: string }
-  | { kind: 'inert'; text: string };
+  | { kind: 'inert'; text: string }
+  /** A slide's link to an image or a video beside the deck, which a click opens
+   *  over the slide (TASK-76). */
+  | { kind: 'media'; media: SlideMediaKind; text: string };
 
 export interface DescribeOptions {
   /** Whether a click on `#…` moves within the view. True in the preview, where
@@ -24,9 +29,18 @@ export interface DescribeOptions {
 }
 
 /** Mirrors the views' click handlers, which are what decide: `http(s)` opens in
- *  the OS browser, `#…` scrolls where the view lets it, and everything else is
- *  inert. Reading it off the same test is what keeps "does not open" true. */
-export function describeLink(href: string, options: DescribeOptions): LinkDestination {
+ *  the OS browser, `#…` scrolls where the view lets it, a slide's media link
+ *  opens over the slide, and everything else is inert. Reading it off the same
+ *  test is what keeps "does not open" true. `media` is the link's mark as the
+ *  Slides view reads it (`lib/slide-media`), `null` everywhere else. */
+export function describeLink(
+  href: string,
+  options: DescribeOptions,
+  media: SlideMediaKind | null = null,
+): LinkDestination {
+  if (media !== null) {
+    return { kind: 'media', media, text: href };
+  }
   if (options.webOpens && /^https?:\/\//i.test(href)) {
     return { kind: 'web', text: href };
   }
