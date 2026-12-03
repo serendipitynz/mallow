@@ -1,4 +1,8 @@
 {
+  "148c8b43tn5": {
+    "reason": "Equivalent: every inline token but link_open carries no href, so slideMediaLink('') finds no kind and marks nothing.",
+    "where": "src/lib/deck.ts:223:18 token.type === 'link_open' -> true"
+  },
   "15d92xtxp6m": {
     "reason": "Equivalent: neverComposesBackward only lets a character skip the pair test, so narrowing its ranges sends characters that never compose through the pair test, which folds them the same way. Only the speed changes.",
     "where": "src/lib/find.ts:55:6 codePoint >= 0x3041 -> codePoint > 0x3041"
