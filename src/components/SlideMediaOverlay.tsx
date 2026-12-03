@@ -4,6 +4,7 @@ import { useT } from '../lib/i18n';
 import type { SlideMedia } from '../lib/slide-media';
 import { slideStepForKey } from '../lib/slide-nav';
 import { CloseIcon } from './icons';
+import { onModalOpening } from './Modal';
 import { Notice } from './Notice';
 
 export interface OpenSlideMedia extends SlideMedia {
@@ -34,10 +35,20 @@ export function SlideMediaOverlay({ media, onClose }: { media: OpenSlideMedia; o
       }
     };
     document.addEventListener('focusin', onFocusIn);
+    let returnFocus = true;
+    /* A modal opening closes the overlay, but only on the next render, after the
+       modal has taken the focus. Let go now, synchronously, or the hold pulls
+       the focus back out of the modal and the close hands it to the link behind
+       it. */
+    const stopListening = onModalOpening(() => {
+      document.removeEventListener('focusin', onFocusIn);
+      returnFocus = false;
+    });
     const opener = media.opener;
     return () => {
+      stopListening();
       document.removeEventListener('focusin', onFocusIn);
-      if (opener?.isConnected) {
+      if (returnFocus && opener?.isConnected) {
         opener.focus({ preventScroll: true });
       }
     };
