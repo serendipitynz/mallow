@@ -1,10 +1,10 @@
 ---
 id: TASK-77
 title: Export a Marp deck as PDF from the Slides view, one slide per page
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-03T04:54:13Z'
-updated_date: '2026-12-03T11:44:04Z'
+updated_date: '2026-12-03T18:03:29Z'
 labels:
   - feature
 dependencies:
@@ -39,13 +39,13 @@ ordinal: 98000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 While a deck is shown as Slides, Export as PDF… is enabled in the menu and by its chord, and Print… stays disabled
+- [x] #1 While a deck is shown as Slides, Export as PDF… is enabled in the menu and by its chord, and Print… stays disabled
 - [x] #2 The exported PDF has one page per slide, in slide order, each page the slide's own size with no margin and nothing of the app shell on it
 - [x] #3 The slide theme's colours, backgrounds and the deck's own CSS appear on the paper as on screen; which colour side a two-sided theme prints in is decided and written down
 - [x] #4 The page size and margins reach write_window_pdf from the export rather than from print.scss's @page, and the markdown preview's paper is unchanged
 - [x] #5 decision-14 is amended for the split gate and the per-export paper; AGENTS.md, AGENTS.ja.md and README say what a deck's PDF export does
-- [ ] #6 The paper job exports a sample deck and measure-paper checks the page count and page size
-- [ ] #7 Checked on macOS, Windows and Linux
+- [x] #6 The paper job exports a sample deck and measure-paper checks the page count and page size
+- [x] #7 Checked on macOS, Windows and Linux
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -88,4 +88,10 @@ ordinal: 98000
 - AC #1: chord のゲートは単体テストで確認済み。実アプリでのメニュー項目の有効・無効と保存ダイアログは未確認（オーナーの GUI 確認待ち）。
 - AC #6: paper ジョブへの組み込みと `measure-paper --deck` は実装済みで、CI での実行はまだ。
 - AC #7: Windows と Linux は未計測。Windows の arm はローカルで compile できない（ring の C ビルドが `assert.h` を見つけられない）ので、初回の compile は CI の paper ジョブになる。WebKitGTK が 1.25 倍を共有するかは仮定で、違えば Linux の `--deck` がはみ出しとして落ちる。
+
+## マージ後の確認（2026-12-04、PR #156）
+
+- AC #1: スライド表示中に Export as PDF… がメニューとショートカットで有効になり、Print… が無効のままであることを、オーナーが macOS・Windows・Linux の実アプリで確認した。
+- AC #6: PR #156 の CI（run 47099002871）で paper ジョブが 3 プラットフォーム × light / dark のデッキを書き出し、`measure-paper --deck` の全項目が通った（1 スライド 1 ページ・順序・960×540pt・外枠なし、Windows は WebView2 のヘッダー・フッターなしも）。Linux が通ったので、WebKitGTK も 1.25 倍で組むという仮定は成り立っていた。
+- AC #7: macOS は実装時の計測、Windows と Linux はオーナーが確認した。Windows の arm も CI で初めてビルドされ、問題なく通った。
 <!-- SECTION:NOTES:END -->
