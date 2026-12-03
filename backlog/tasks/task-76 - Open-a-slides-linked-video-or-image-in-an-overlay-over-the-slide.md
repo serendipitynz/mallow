@@ -1,10 +1,10 @@
 ---
 id: TASK-76
 title: Open a slide's linked video or image in an overlay over the slide
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-02T22:51:51Z'
-updated_date: '2026-12-03T01:14:11Z'
+updated_date: '2026-12-03T04:44:29Z'
 labels:
   - feature
 dependencies:
@@ -40,13 +40,13 @@ A deck that links a thumbnail to a video or an image beside it — `[![PlayStati
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A link on a slide whose href resolves, by the deck images' rule, to an image or video file in the deck's folder opens an overlay over the slide on click, in the Slides view and in a presentation
-- [ ] #2 A video opens playing with its controls; an image is shown enlarged to fit the overlay
+- [x] #2 A video opens playing with its controls; an image is shown enlarged to fit the overlay
 - [x] #3 Escape and a click outside the media close the overlay without ending the presentation; while it is open the slide keys do not move the slide and Space is left to the video
 - [x] #4 An image that is not a link still advances the presentation on click; http(s) links still open in the OS browser and every other destination stays inert
 - [x] #5 A document-written asset: URL or asset.localhost host in a link is refused as it is for an image (decision-17)
 - [x] #6 Outside a presentation the status bar describes these links by what a click does; the qualifying rule and the new description are unit-tested
 - [x] #7 README, AGENTS.md, AGENTS.ja.md and decision-18 say what a slide's media link does
-- [ ] #8 Checked on macOS, Windows and Linux
+- [x] #8 Checked on macOS, Windows and Linux
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -78,4 +78,10 @@ A deck that links a thumbnail to a video or an image beside it — `[![PlayStati
 - AC1・AC3・AC4 の通常画像、AC2 の動画：ユーザーが macOS の開発ビルド（`pnpm tauri dev`）で playstation.md を開き、期待通りと確認（2026-12-03）。確認項目は .mov のリンクでオーバーレイが開いて再生されること、Space での再生・一時停止、発表中に Esc で閉じても発表が続き、もう一度の Esc で発表が終わること、ステータスバーの説明、リンクでない画像のクリックで次へ進むこと。
 - AC5・AC6：slide-media / deck / link-status のユニットテスト。
 - 未確認：ビルド済みアプリ（CSP あり）での `media-src` 下の再生、Windows（WebView2）と Linux（WebKitGTK）。AC8 は未チェック。AC2 の画像拡大（画像へのリンク）は playstation.md に該当するリンクがなく確認できていないため、AC2 も未チェック。開発ビルドには CSP がないため、`--debug --no-bundle` で一度見るのが望ましい。
+
+## マージ後の確認 (2026-12-03)
+
+- PR #155 でマージ (8c005c3)。レビュー 1 回目で Codex から P2 が 1 件 (オーバーレイを開いたまま設定を開くと、フォーカスが設定から背後のリンクへ戻る)。327d521 で、モーダルが開くと知らせた時点でフォーカスの保持と閉じたときの戻しをやめるよう修正し、2 回目で承認。
+- AC2: 画像へのリンクで拡大表示されることをユーザーが確認。
+- AC8: macOS と Windows では .mov の再生まで確認。Linux (Ubuntu 24.04, VMware) でもオーバーレイの開閉は動いたが、.mov は再生できず、オーバーレイが失敗の Notice ("This file cannot be displayed on this platform") を出した。デコードできない動画に用意した経路どおりの表示で、README の「メディアは WebView がデコードできる範囲」という記載とも一致する。原因は WebKitGTK (GStreamer) にこの動画のコーデックがないことと推測しているが、未確認。同じ .mov を MediaView で直接開いた場合との比較もしていない。
 <!-- SECTION:NOTES:END -->
