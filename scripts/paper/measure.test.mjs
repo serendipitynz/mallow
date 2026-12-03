@@ -5,11 +5,14 @@ import { describe, expect, it } from 'vitest';
 import {
   assertMarkersAreAbsentFromFixture,
   columnStrips,
+  judgeDeckPaper,
   judgePaper,
   markersPresent,
   medianCjkAdvance,
+  parseBboxPages,
   parseBboxWords,
   SHELL_MARKERS,
+  SLIDE_MARKERS,
   textExtentX,
   WIDE_TABLE_EDGE_MARKERS,
   webView2ChromeFound,
@@ -365,5 +368,76 @@ describe('a required baseline cannot be skipped', () => {
     expect(scaleOf(result).ok).toBe(true);
     expect(scaleOf(result).skipped).toBeFalsy();
     expect(scaleOf(result).detail).toContain('baseline 12.81');
+  });
+});
+
+describe('judgeDeckPaper', () => {
+  const page = { width: 960, height: 540 };
+  const slideWords = SLIDE_MARKERS.map((text, index) => ({ page: index + 1, text, x0: 0, x1: 10, pageWidth: 960 }));
+  const judge = (over = {}) =>
+    judgeDeckPaper({
+      os: 'macos',
+      bytes: 1000,
+      maxBytes: 10_000,
+      pages: SLIDE_MARKERS.map(() => page),
+      words: slideWords,
+      ...over,
+    });
+  const failed = (result) => result.checks.filter((check) => !check.ok).map((check) => check.id);
+
+  it('passes one slide-sized page per slide, in order', () => {
+    expect(judge().ok).toBe(true);
+  });
+
+  it('fails a deck whose slides ran onto more pages', () => {
+    const result = judge({ pages: [...SLIDE_MARKERS.map(() => page), page] });
+    expect(failed(result)).toEqual(['one-page-per-slide']);
+  });
+
+  it('fails slides out of order', () => {
+    const words = slideWords.map((word, index) => ({ ...word, page: index === 0 ? 2 : index === 1 ? 1 : word.page }));
+    expect(failed(judge({ words }))).toEqual(['slides-in-order']);
+  });
+
+  it('fails a page of another size, A4 included', () => {
+    const pages = SLIDE_MARKERS.map((_, index) => (index === 2 ? { width: 595, height: 842 } : page));
+    expect(failed(judge({ pages }))).toEqual(['slide-sized-pages']);
+  });
+
+  it('allows the PDF writer its rounding and no more', () => {
+    expect(judge({ pages: SLIDE_MARKERS.map(() => ({ width: 960.3, height: 539.8 })) }).ok).toBe(true);
+    expect(judge({ pages: SLIDE_MARKERS.map(() => ({ width: 961, height: 540 })) }).ok).toBe(false);
+  });
+
+  it('fails the app shell on the paper', () => {
+    const words = [...slideWords, { page: 1, text: 'Explorer', x0: 0, x1: 10, pageWidth: 960 }];
+    expect(failed(judge({ words }))).toEqual(['no-app-shell']);
+  });
+
+  it("judges WebView2's header and footer on Windows alone", () => {
+    const words = [...slideWords, { page: 1, text: 'file:///C:/deck.md', x0: 0, x1: 10, pageWidth: 960 }];
+    expect(judge({ words }).ok).toBe(true);
+    expect(failed(judge({ os: 'windows', words }))).toEqual(['no-webview2-chrome']);
+  });
+});
+
+describe('parseBboxPages', () => {
+  it('reads every page with its size, a page with no words included', () => {
+    const xml =
+      '<doc><page width="960.000000" height="540.000000"><word xMin="1" yMin="1" xMax="2" yMax="2">a</word></page><page width="960.000000" height="540.000000"></page></doc>';
+    expect(parseBboxPages(xml)).toEqual([
+      { width: 960, height: 540 },
+      { width: 960, height: 540 },
+    ]);
+  });
+});
+
+describe('the deck fixture', () => {
+  it('carries every slide marker once, and no shell marker', () => {
+    const fixture = readFileSync(resolve(here, 'print-slides.md'), 'utf8');
+    for (const marker of SLIDE_MARKERS) {
+      expect(fixture.split(marker).length - 1).toBe(1);
+    }
+    expect(() => assertMarkersAreAbsentFromFixture(fixture)).not.toThrow();
   });
 });
