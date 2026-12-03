@@ -15,6 +15,7 @@ import { setMarkdownPreviewActive } from '../lib/markdown-preview';
 import { renderMermaid } from '../lib/mermaid';
 import { onOutlineOpenChange, readOutlineOpen, writeOutlineOpen } from '../lib/outline-pref';
 import { dirname } from '../lib/path';
+import { setPdfTarget } from '../lib/pdf-target';
 import { type PresentPlace, presentChordLabel, setPresenter } from '../lib/present';
 import { onProseMeasureChange, readProseMeasure } from '../lib/prose-measure';
 import { notifyRenderSettled } from '../lib/render-signal';
@@ -191,10 +192,10 @@ export function MarkdownView({ source, path, memory }: { source: string; path: s
     scroller.style.setProperty('--doc-bar-height', `${bar.getBoundingClientRect().height}px`);
   });
 
-  /* `Print…` (decision-13) and `Export as PDF…` (decision-14) are both disabled
-     unless the active view is markdown in preview, and being mounted with `mode`
-     at `preview` *is* that condition — so this reports the condition rather than
-     either entry keeping a copy of it. It cannot be written as
+  /* `Print…` (decision-13) and `Export as PDF…` (decision-14) both act on this
+     view in preview, and being mounted with `mode` at `preview` *is* that
+     condition — so this reports the condition rather than either entry keeping a
+     copy of it. Slides registers its own export target in `DeckView` (TASK-77). It cannot be written as
      `file.kind === 'markdown'`: that is true of the source half of this toggle,
      which neither entry may act on.
 
@@ -210,7 +211,11 @@ export function MarkdownView({ source, path, memory }: { source: string; path: s
       return;
     }
     setMarkdownPreviewActive(true);
-    return () => setMarkdownPreviewActive(false);
+    const releaseExport = setPdfTarget({ paper: null });
+    return () => {
+      setMarkdownPreviewActive(false);
+      releaseExport();
+    };
   }, [shownMode]);
 
   // Find searches the article in preview; in source the `SourceView` below

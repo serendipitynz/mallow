@@ -6,18 +6,17 @@
  *  three engines binds `Ctrl+E` is unmeasured**, and consuming it means that never
  *  has to be answered.
  *
- *  **The gate is printing's sentence with a different reason behind it.** The
- *  entry is disabled unless the active view is markdown in preview — not because
- *  the body worth exporting is markdown, which is printing's reason, but because
- *  **`styles/print.scss` is markdown-only**: a PDF of a table view or an XML tree
- *  would be paginated by rules written for `.markdown-body`, and nothing has looked
- *  at that paper. **So a later request to export other views is a request to widen
- *  the stylesheet, not the entry** — decision-6 makes the source view where that
- *  would start.
+ *  **The gate is whether the active view registered a target** (`lib/pdf-target`):
+ *  the markdown preview, and since TASK-77 a deck shown as slides. A view exports
+ *  only where a print stylesheet has been written for it — a PDF of a table view
+ *  or an XML tree would be paginated by rules written for something else, and
+ *  nothing has looked at that paper. **So a later request to export other views is
+ *  a request to write their print rules, not to widen the entry** — decision-6
+ *  makes the source view where that would start.
  */
 import { createChordHandler, type HandledChordEvent } from './chord';
-import { isMarkdownPreviewActive } from './markdown-preview';
 import { basename, dirname, join } from './path';
+import { isPdfExportAvailable } from './pdf-target';
 
 /** `CmdOrCtrl+E`, as the native menu layer resolves it. */
 export const PDF_EXPORT_CHORD_KEY = 'e';
@@ -29,7 +28,7 @@ export function createPdfExportChordHandler(deps: {
   return createChordHandler({
     key: PDF_EXPORT_CHORD_KEY,
     onMac: deps.onMac,
-    isAllowed: isMarkdownPreviewActive,
+    isAllowed: isPdfExportAvailable,
     act: deps.exportPdf,
   });
 }
