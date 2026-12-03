@@ -122,3 +122,13 @@ left as written; the refusal in §1 applies either way.
 - A document using `/`-rooted image paths still shows broken images. Revisiting
   that means choosing a root, which is a new decision rather than an amendment of
   this one.
+
+## Amendment — a slide link now loads a file (TASK-76, 2026-12-03)
+
+§1 says a link loads nothing. On a slide that is no longer true of a link to an
+image or a video: decision-18's TASK-76 amendment opens it over the slide. The
+URL it loads is resolved by §2's rule and written by the renderer, and a link
+the deck gave an `asset:` URL or an `asset.localhost` host is not resolved and
+stays inert — so §1's boundary, mallow alone writing the `asset:` URLs a
+document loads, holds for those links too. Everywhere else a link still loads
+nothing.

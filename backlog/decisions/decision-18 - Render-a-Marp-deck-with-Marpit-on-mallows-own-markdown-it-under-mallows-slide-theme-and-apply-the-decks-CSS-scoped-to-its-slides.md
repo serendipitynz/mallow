@@ -275,3 +275,44 @@ The CSP is unchanged.
   which is a new decision rather than an amendment of this one.
 - §6 rests on a macOS measurement; Windows and Linux are checked when TASK-51.2
   is built.
+
+## Amendment — a slide's link to an image or a video opens over the slide (TASK-76, 2026-12-03)
+
+The Slides view gave a link the preview's rule: `http(s)` opens in the OS
+browser and every other destination is inert, since a slide had nowhere in the
+app to go. A deck that links a thumbnail to a video beside it —
+`[![poster h:150](./poster.png)](./clip.mov)` — could then show nothing of the
+video while presenting. The owner asked for the linked file to open where the
+slide is shown (2026-12-03), and settled two choices:
+
+- **The file opens in an overlay over the slide**, not in place of the
+  thumbnail: a thumbnail can be drawn small, and a video at that size cannot be
+  watched. A video starts playing with its controls; an image is fitted to the
+  overlay, so a small one is drawn larger than its own size.
+- **Only a link opens this way.** An image that is not a link stays part of the
+  slide, and a click on it advances a presentation as before; a deck that wants
+  an image enlargeable links it to itself.
+
+**What qualifies is decided when the deck is rendered, by the images' rule**
+(decision-17): an href `rewriteRef` resolves relative to the deck — so not
+`http(s)`, not `//host`, not `/abs`, not `#…` — whose extension `kindFromName`
+reads as an image or a video. The renderer writes the kind and the `asset:` URL
+it built onto the `<a>` (`data-media-kind`, `data-media-src`), and the view acts
+on that mark alone. The deck cannot write the mark, since it renders with
+`html: false`, and an `asset:` URL or an `asset.localhost` host the deck wrote is
+never resolved as local, so it never qualifies — decision-17 §1's "mallow alone
+writes the `asset:` URLs" holds for links as it does for images. The href itself
+is left as the deck wrote it, so the status bar still shows what the author
+wrote.
+
+**What this widens is what a click does, not what a deck can reach.** The file
+loads through the asset protocol under the folder grant that already lets the
+deck's images load, under `img-src` and `media-src`, which carry `asset:`. No
+frame is involved, so the sandbox that stops a video's controls in the rendered
+HTML view does not apply.
+
+While the overlay is open, Escape, a click outside the media and its close
+button take it away and leave a presentation running; Space plays and pauses a
+video; the slide keys do not move the slide. It closes when the slide, the deck
+or the presentation's start or end replaces the link it was opened from, and
+when a modal opens.

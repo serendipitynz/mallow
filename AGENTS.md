@@ -89,6 +89,11 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   `<body>` as a dot moved by `transform` and a canvas trail, so **moving it
   re-renders nothing and never touches the slide's DOM**; its trail logic is
   `lib/laser`),
+  SlideMediaOverlay (a slide's linked image or video over the slide, TASK-76 —
+  drawn from `<body>` under the laser pointer; its window keydown listener runs
+  in the capture phase and prevents what it takes, which is what keeps
+  `DeckView`'s slide keys off while it is open, since that listener leaves a
+  prevented key alone),
   ConfigView/ConfigTree, SourceView (shared, line-numbered), TableView (csv/tsv),
   XmlView/XmlTree (xml/plist/xsd/xsl), HtmlView (sandboxed srcdoc frame + source
   toggle), ErrorBanner (shared syntax-error banner), MermaidView,
@@ -125,7 +130,10 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   files are themes, read with postcss and walked as deck CSS — pure, loaded on
   demand), `slide-theme-folder` (the slide theme folder and the default-theme
   preference as a store the settings modal and the Slides view both read — the
-  Tauri half, decision-19), `slide-nav`
+  Tauri half, decision-19), `slide-media` (which slide link opens an image or a
+  video over the slide, the mark the renderer writes for it and reads back —
+  pure, apart from `deck` so the view and the status bar read it unloaded;
+  TASK-76), `slide-nav`
   (where a key moves a slide), `laser` (the laser pointer's key and the life of
   its trail — pure), `present` (the present chords and the window's
   presenter), `code-side` (which of Shiki's token sets a slide's code block is
@@ -648,6 +656,18 @@ hold rather than as an exhaustive style guide.
   removed is listed in Settings beside the theme rather than in a deck's notice.
   mallow's own slide theme and mallow's copy of kinari are the app's CSS and are
   not walked.
+  **A slide's link to an image or a video opens it over the slide** (TASK-76,
+  decision-18's amendment), which is the one non-`http(s)` link a document
+  makes do anything. What qualifies is decided at render time by
+  `lib/slide-media`: an href that `rewriteRef` resolves relative to the deck, as
+  the deck's images are, with an image or video extension. The renderer writes
+  the kind and the `asset:` URL it built onto the `<a>` as `data-media-kind` /
+  `data-media-src`, and **the deck cannot write those itself** because it renders
+  with `html: false`; an `asset:` URL or an `asset.localhost` host the deck wrote
+  is never classified local, so it never qualifies and stays inert. The view
+  reads the mark; it never resolves an href of its own. `watchLinks` reads the
+  mark only where it is told to (`slideMedia`), because the rendered HTML view's
+  frame goes through it too and a document there can write the same attributes.
 - **Untrusted-HTML boundary** (the rendered view — decision-3, amended by
   decision-9 and decision-10; see README "Security"): the document is fed to an
   iframe through `srcdoc` with `sandbox="allow-same-origin"` and deliberately
@@ -2043,8 +2063,10 @@ hold rather than as an exhaustive style guide.
   handed answer becomes, and which dropped item is opened),
   `markdown-preview` (the gate, and that it notifies only on a change — one
   invocation reaches Rust per notification), `link-status` (each kind of href,
-  the inert `#…` on a slide, a web link inert where nothing opens it, and the
-  pointer winning over the focus),
+  the inert `#…` on a slide, a web link inert where nothing opens it, a slide's
+  media link, and the pointer winning over the focus), `slide-media` (which
+  links open over the slide, an `asset:` URL the deck wrote never among them,
+  and the mark read back),
   `file-status` (the size and date formats, the line count matching the source
   view, and that a late answer for a file no longer shown is dropped),
   `char-count` (what counts as one character, line breaks left out, and the

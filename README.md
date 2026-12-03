@@ -103,7 +103,15 @@ Where the Store version keeps its settings depends on whether the `.exe` or
   the slides. A link on a slide shows its destination at the bottom of the
   window as in the preview, except that an in-page link (`#…`) does not open on
   a slide; while presenting, the presentation covers that bar and nothing is
-  shown.
+  shown. A link to a video or an image by a path relative to the deck —
+  `[![poster](./poster.png)](./clip.mov)` — opens over the slide when clicked,
+  in the Slides view and while presenting: a video starts playing with its
+  controls, and Space plays and pauses it; an image is enlarged to fit the
+  window. `Esc`, a click outside it or the close button takes it away and leaves
+  the presentation running. Only a link opens this way — a plain image is still
+  part of the slide, and a click on it advances — so link an image to itself to
+  make it enlargeable. Which video formats play is the platform WebView's, as
+  when a video is opened directly.
 - **Custom emoji**: point Settings at a folder of images and each file name
   becomes a `:shortcode:` — Slack-style `:my-team:` renders as the picture
   instead of staying literal text. See [Custom emoji](#custom-emoji).
