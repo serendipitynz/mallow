@@ -30,7 +30,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
   - EPL-2.0 OR GPL-3.0-or-later: 1
   - BSD-2-Clause: 1
   - Unknown (see bundled text): 1
-- Rust (Cargo) dependencies: 531
+- Rust (Cargo) dependencies: 532
   - MIT OR Apache-2.0: 238
   - MIT: 126
   - Apache-2.0 OR MIT: 56
@@ -63,6 +63,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
   - Apache-2.0 WITH LLVM-exception: 1
   - (MIT OR Apache-2.0) AND Unicode-3.0: 1
   - CDLA-Permissive-2.0: 1
+  - BSL-1.0: 1
 - Files copied into the tree: 1
   - MIT: 1
 
@@ -1321,7 +1322,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/thysultan/stylis.js
 - License text: [T61](#t61)
 
-### tinyexec 1.3.1
+### tinyexec 1.4.0
 
 - License: MIT
 - Author: James Garbutt
@@ -2681,13 +2682,13 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Repository: https://github.com/bojand/infer
 - License text: [T213](#t213)
 
-### inotify 0.11.2
+### inotify 0.11.5
 
 - License: ISC
 - Repository: https://github.com/hannobraun/inotify-rs
 - License text: [T214](#t214)
 
-### inotify-sys 0.1.5
+### inotify-sys 0.1.8
 
 - License: ISC
 - Authors: Hanno Braun <hb@hannobraun.de>
@@ -2987,14 +2988,14 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Repository: https://github.com/nix-rust/nix
 - License text: [T245](#t245)
 
-### notify 8.2.2
+### notify 9.0.0
 
 - License: CC0-1.0
 - Authors: Félix Saparelli <me@passcod.name>, Daniel Faust <hessijames@gmail.com>, Aron Heinecke <Ox0p54r36@t-online.de>
 - Repository: https://github.com/notify-rs/notify.git
 - License text: [T246](#t246)
 
-### notify-types 2.1.0
+### notify-types 2.3.1
 
 - License: MIT OR Apache-2.0
 - Authors: Daniel Faust <hessijames@gmail.com>
@@ -4923,6 +4924,13 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Repository: https://github.com/Stebalien/xattr
 - License text: [T113](#t113), [T316](#t316)
 
+### xxhash-rust 0.8.21
+
+- License: BSL-1.0
+- Authors: Douman <douman@gmx.se>
+- Repository: https://github.com/DoumanAsh/xxhash-rust
+- License text: [T357](#t357)
+
 ### yoke 0.8.3
 
 - License: Unicode-3.0
@@ -4942,21 +4950,21 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - License: MIT
 - Authors: Zeeshan Ali Khan <zeeshanak@gnome.org>
 - Repository: https://github.com/z-galaxy/zbus/
-- License text: [T357](#t357)
+- License text: [T358](#t358)
 
 ### zbus_macros 5.16.0
 
 - License: MIT
 - Authors: Marc-André Lureau <marcandre.lureau@redhat.com>, Zeeshan Ali Khan <zeeshanak@gnome.org>
 - Repository: https://github.com/z-galaxy/zbus/
-- License text: [T357](#t357)
+- License text: [T358](#t358)
 
 ### zbus_names 4.3.2
 
 - License: MIT
 - Authors: Zeeshan Ali Khan <zeeshanak@gnome.org>
 - Repository: https://github.com/z-galaxy/zbus/
-- License text: [T357](#t357)
+- License text: [T358](#t358)
 
 ### zerofrom 0.1.8
 
@@ -4977,14 +4985,14 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - License: Apache-2.0 OR MIT
 - Authors: The RustCrypto Project Developers
 - Repository: https://github.com/RustCrypto/utils
-- License text: [T67](#t67), [T358](#t358)
+- License text: [T67](#t67), [T359](#t359)
 
 ### zeroize_derive 1.5.0
 
 - License: Apache-2.0 OR MIT
 - Authors: The RustCrypto Project Developers
 - Repository: https://github.com/RustCrypto/utils
-- License text: [T67](#t67), [T359](#t359)
+- License text: [T67](#t67), [T360](#t360)
 
 ### zerotrie 0.2.4
 
@@ -5012,7 +5020,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - License: MIT
 - Authors: Mathijs van de Nes <git@mathijs.vd-nes.nl>, Marli Frost <marli@frost.red>, Ryan Levick <ryan.levick@gmail.com>, Chris Hennick <hennickc@amazon.com>
 - Repository: https://github.com/zip-rs/zip2
-- License text: [T360](#t360)
+- License text: [T361](#t361)
 
 ### zmij 1.0.21
 
@@ -5026,14 +5034,14 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - License: MIT
 - Authors: Zeeshan Ali Khan <zeeshanak@gnome.org>
 - Repository: https://github.com/z-galaxy/zbus/
-- License text: [T357](#t357)
+- License text: [T358](#t358)
 
 ### zvariant_derive 5.12.0
 
 - License: MIT
 - Authors: Zeeshan Ali Khan <zeeshanak@gnome.org>
 - Repository: https://github.com/z-galaxy/zbus/
-- License text: [T357](#t357)
+- License text: [T358](#t358)
 
 ### zvariant_utils 3.4.0
 
@@ -5053,7 +5061,7 @@ Released files mallow carries as copies rather than as packages.
 - License: MIT
 - Repository: https://github.com/serendipitynz/marp-theme-kinari
 - Copy: `src/slide-themes/kinari.css`
-- License text: [T361](#t361)
+- License text: [T362](#t362)
 
 ---
 
@@ -24164,37 +24172,35 @@ Creator: Person: Daniel Thompson-Yvetot
 ### T357
 
 ```text
-Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
+Boost Software License - Version 1.0 - August 17th, 2003
 
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
+Permission is hereby granted, free of charge, to any person or organization
+obtaining a copy of the software and accompanying documentation covered by
+this license (the "Software") to use, reproduce, display, distribute,
+execute, and transmit the Software, and to prepare derivative works of the
+Software, and to permit third-parties to whom the Software is furnished to
+do so, all subject to the following:
 
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
+The copyright notices in the Software and this entire statement, including
+the above license grant, this restriction and the following disclaimer,
+must be included in all copies of the Software, in whole or in part, and
+all derivative works of the Software, unless such copies or derivative
+works are solely in the form of machine-executable object code generated by
+a source language processor.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. IN NO EVENT
+SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
+FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
 ### T358
 
 ```text
-Copyright (c) 2018-2026 The RustCrypto Project Developers
+Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -24224,7 +24230,7 @@ DEALINGS IN THE SOFTWARE.
 ### T359
 
 ```text
-Copyright (c) 2019-2026 The RustCrypto Project Developers
+Copyright (c) 2018-2026 The RustCrypto Project Developers
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -24254,6 +24260,36 @@ DEALINGS IN THE SOFTWARE.
 ### T360
 
 ```text
+Copyright (c) 2019-2026 The RustCrypto Project Developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+### T361
+
+```text
 The MIT License (MIT)
 
 Copyright (c) 2014 Mathijs van de Nes
@@ -24277,7 +24313,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T361
+### T362
 
 ```text
 MIT License
