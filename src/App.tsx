@@ -518,6 +518,8 @@ export default function App() {
           openTree,
           select: setSelected,
           applyTheme: (mode) => applyColorChoice({ family: 'standard', mode }),
+          showAsSlides: (path) =>
+            updateVisits((current) => rememberView(current, current.epoch, path, { mode: 'slides', anchor: null })),
         }),
       );
       return;
@@ -605,7 +607,7 @@ export default function App() {
       disposed = true;
       unlistenSettings?.();
     };
-  }, [openTree, openLocation, applyEmojiDir, applySettingChange]);
+  }, [openTree, openLocation, applyEmojiDir, applySettingChange, updateVisits]);
 
   /* ---- The restored session (TASK-12.7) -------------------------------------
      **A predicate, not a call site.** The rule is that a window says what it

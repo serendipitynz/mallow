@@ -32,6 +32,9 @@ pub struct Request {
     pub document: String,
     pub out: String,
     pub theme: String,
+    /// `document` is the markdown preview's paper; `slides` writes a Marp deck
+    /// one slide per page, as its Slides view exports (TASK-77).
+    pub view: String,
 }
 
 /// Reads the request out of the command line, or explains what is missing.
@@ -42,12 +45,14 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
     let mut document = None;
     let mut out = None;
     let mut theme = None;
+    let mut view = None;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let slot = match arg.as_str() {
             "--document" => &mut document,
             "--out" => &mut out,
             "--theme" => &mut theme,
+            "--view" => &mut view,
             _ => continue,
         };
         match rest.next() {
@@ -60,8 +65,12 @@ pub fn parse(args: &[String]) -> Result<Request, String> {
     if theme != "light" && theme != "dark" {
         return Err(format!("--theme must be light or dark, not {theme}"));
     }
+    let view = view.unwrap_or_else(|| "document".to_string());
+    if view != "document" && view != "slides" {
+        return Err(format!("--view must be document or slides, not {view}"));
+    }
     match (document, out) {
-        (Some(document), Some(out)) => Ok(Request { document, out, theme }),
+        (Some(document), Some(out)) => Ok(Request { document, out, theme, view }),
         _ => Err("--document <path> and --out <path> are both required".to_string()),
     }
 }
@@ -99,7 +108,7 @@ pub fn request_or_exit() -> Request {
         },
         Err(message) => {
             eprintln!("unattended export: {message}");
-            eprintln!("usage: mallow --document <markdown> --out <pdf> [--theme light|dark]");
+            eprintln!("usage: mallow --document <markdown> --out <pdf> [--theme light|dark] [--view document|slides]");
             std::process::exit(3);
         }
     }
@@ -139,6 +148,18 @@ mod tests {
 
     // The light/dark pair is what the paper is measured in, and a run that
     // silently took the wrong one would produce a paper nobody can compare.
+    #[test]
+    fn defaults_the_view_to_the_document_and_refuses_an_unknown_one() {
+        assert_eq!(parse(&args(&["--document", "a.md", "--out", "a.pdf"])).unwrap().view, "document");
+        assert_eq!(
+            parse(&args(&["--document", "a.md", "--out", "a.pdf", "--view", "slides"]))
+                .unwrap()
+                .view,
+            "slides"
+        );
+        assert!(parse(&args(&["--document", "a.md", "--out", "a.pdf", "--view", "outline"])).is_err());
+    }
+
     #[test]
     fn defaults_the_theme_but_refuses_an_unknown_one() {
         assert_eq!(parse(&args(&["--document", "a.md", "--out", "a.pdf"])).unwrap().theme, "light");

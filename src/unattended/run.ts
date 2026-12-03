@@ -21,6 +21,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { fileEntryFromPath, kindFromName } from '../lib/file';
 import { basename, dirname } from '../lib/path';
+import { getPdfTarget, onPdfTargetChange, type PdfTarget, writeForTarget } from '../lib/pdf-target';
 import { nextRenderSettled } from '../lib/render-signal';
 import { allowMediaDir, pathExists, writeWindowPdf } from '../lib/tauri';
 import type { FileEntry } from '../lib/types';
@@ -30,6 +31,9 @@ interface Request {
   document: string;
   out: string;
   theme: 'light' | 'dark';
+  /** `slides` writes a Marp deck one slide per page, as its Slides view exports
+   *  (TASK-77). */
+  view: 'document' | 'slides';
 }
 
 /** The parts of `App` this needs, passed in rather than reached for: the driver
@@ -39,6 +43,9 @@ export interface AppSeam {
   openTree: (dir: string) => Promise<void>;
   select: (entry: FileEntry) => void;
   applyTheme: (theme: 'light' | 'dark') => void;
+  /** Have the document open in its Slides view, as a reader who left it there
+   *  would find it. */
+  showAsSlides: (path: string) => void;
 }
 
 /** How long a document may take to settle before the run is called failed.
@@ -109,6 +116,11 @@ export async function runUnattendedExport(app: AppSeam): Promise<void> {
     return;
   }
 
+  if (request.view === 'slides') {
+    await exportSlides(app, entry, request);
+    return;
+  }
+
   // Armed before the document is selected, because the event it waits for is the
   // one this selection causes: subscribing afterwards can miss it entirely on a
   // document that renders in a single frame.
@@ -131,4 +143,51 @@ export async function runUnattendedExport(app: AppSeam): Promise<void> {
   } catch (error) {
     finish(EXIT_EXPORT_REFUSED, String(error));
   }
+}
+
+/** A deck's run: the Slides view registers its export target once the deck has
+ *  rendered, and that target lays every slide out before the write, so the
+ *  registration is the wait. A document that is not a deck opens in its preview,
+ *  whose target asks for the markdown paper — which is a wrong request rather than
+ *  a paper. */
+async function exportSlides(app: AppSeam, entry: FileEntry, request: Request): Promise<void> {
+  const registered = nextPdfTarget();
+  app.showAsSlides(entry.path);
+  app.select(entry);
+
+  const timedOut = Symbol('timed out');
+  const target = await Promise.race([
+    registered,
+    new Promise<typeof timedOut>((resolve) => setTimeout(() => resolve(timedOut), RENDER_TIMEOUT_MS)),
+  ]);
+  if (target === timedOut) {
+    finish(EXIT_NEVER_RENDERED, `${request.document} did not finish rendering within ${RENDER_TIMEOUT_MS}ms`);
+    return;
+  }
+  if (target.paper === null) {
+    finish(EXIT_BAD_REQUEST, `${request.document} is not a Marp deck, so it has no Slides view`);
+    return;
+  }
+  try {
+    await writeForTarget(target, (paper) => writeWindowPdf(request.out, paper));
+    finish(EXIT_WROTE);
+  } catch (error) {
+    finish(EXIT_EXPORT_REFUSED, String(error));
+  }
+}
+
+function nextPdfTarget(): Promise<PdfTarget> {
+  return new Promise((resolve) => {
+    const already = getPdfTarget();
+    if (already) {
+      resolve(already);
+      return;
+    }
+    const stop = onPdfTargetChange((target) => {
+      if (target) {
+        stop();
+        resolve(target);
+      }
+    });
+  });
 }
