@@ -47,6 +47,9 @@ export interface DeckResult {
   /** The size entry drawn, or `null` for a theme drawn at its own `section`
    *  size; mallow's slide theme always draws one of `DECK_SIZES`. */
   size: string | null;
+  /** The slide's size in CSS pixels as Marpit drew it, which is the PDF page a
+   *  deck exports on (TASK-77) — a theme's own `section` size included. */
+  pixels: { width: number; height: number };
   unsupported: DeckFeature[];
 }
 
@@ -368,8 +371,20 @@ export async function renderDeck(source: string, options: DeckOptions = {}): Pro
     css: rendered.css,
     theme: rendered.theme,
     size,
+    pixels: slidePixels(rendered.slides[0] ?? ''),
     unsupported: unsupportedFeatures(rendered.record, rendered.theme, asked !== null && !hasSizeEntry(drawn, asked)),
   };
+}
+
+/** The size Marpit drew a slide at, read off its inline SVG's `viewBox` rather
+ *  than asked of the theme set: the SVG is what the page lays out, so the two
+ *  cannot disagree. Falls back to 16:9, the size mallow's slide theme draws when
+ *  nothing says otherwise. */
+export function slidePixels(slideHtml: string): { width: number; height: number } {
+  const box = /<svg\b[^>]*\bviewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(slideHtml);
+  const width = box ? Number(box[1]) : Number.NaN;
+  const height = box ? Number(box[2]) : Number.NaN;
+  return width > 0 && height > 0 ? { width, height } : { ...DECK_SIZES['16:9'] };
 }
 
 function unsupportedFeatures(record: RenderRecord, drawn: string, sizeMissing: boolean): DeckFeature[] {

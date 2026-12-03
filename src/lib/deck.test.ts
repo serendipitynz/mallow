@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { renderDeck } from './deck';
+import { renderDeck, slidePixels } from './deck';
 import { isDeck } from './is-deck';
 import type { DeckThemes } from './slide-themes';
 
@@ -57,7 +57,13 @@ describe('renderDeck — the split and the directives', () => {
     const result = await renderDeck(deck('# One\n', 'size: 4:3\n'));
     expect(result.size).toBe('4:3');
     expect(result.slides[0]).toContain('viewBox="0 0 960 720"');
+    expect(result.pixels).toEqual({ width: 960, height: 720 });
     expect(result.css).toContain('960px');
+  });
+
+  it('lays a deck naming no size out at 1280x720', async () => {
+    const result = await renderDeck(deck('# One\n'));
+    expect(result.pixels).toEqual({ width: 1280, height: 720 });
   });
 
   it('keeps speaker notes off the slide', async () => {
@@ -287,6 +293,7 @@ describe('renderDeck — the theme set (decision-19)', () => {
     const result = await renderDeck(deck('# One\n', 'theme: square\nsize: 4:3\n'), { themes: paper });
     expect(result.size).toBeNull();
     expect(result.slides[0]).toContain('viewBox="0 0 800 800"');
+    expect(result.pixels).toEqual({ width: 800, height: 800 });
     expect(result.unsupported).toEqual([{ kind: 'size', value: '4:3' }]);
   });
 
@@ -295,5 +302,22 @@ describe('renderDeck — the theme set (decision-19)', () => {
     expect(result.theme).toBe('default');
     expect(result.size).toBe('4:3');
     expect(result.slides[0]).toContain('viewBox="0 0 960 720"');
+  });
+});
+
+describe('slidePixels', () => {
+  it("reads the slide's viewBox", () => {
+    expect(slidePixels('<svg data-marpit-svg="" viewBox="0 0 1280 720"><foreignObject/></svg>')).toEqual({
+      width: 1280,
+      height: 720,
+    });
+    expect(slidePixels('<svg viewBox="0 0 812.5 600" data-marpit-svg="">')).toEqual({ width: 812.5, height: 600 });
+  });
+
+  it('falls back to 16:9 where no slide carries a usable viewBox', () => {
+    expect(slidePixels('')).toEqual({ width: 1280, height: 720 });
+    expect(slidePixels('<svg viewBox="0 0 0 720">')).toEqual({ width: 1280, height: 720 });
+    expect(slidePixels('<svg viewBox="0 0 960 0">')).toEqual({ width: 1280, height: 720 });
+    expect(slidePixels('<div viewBox="0 0 960 720">')).toEqual({ width: 1280, height: 720 });
   });
 });
