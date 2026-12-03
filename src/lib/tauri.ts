@@ -10,6 +10,7 @@ import {
 } from '@tauri-apps/plugin-dialog';
 import type { Handed } from './handover';
 import type { PathCommandOutcome } from './path-command';
+import type { PdfPaper } from './pdf-target';
 import { type ReadResult, toReadError } from './read-error';
 import type { EditorInfo, FileEntry, FileInfo, InitialLocation, WindowInit } from './types';
 
@@ -76,14 +77,20 @@ export function closeWindow(): Promise<void> {
 }
 
 /** Tell Rust whether this window's active view is a markdown preview, so the
- *  `Print…` and `Export as PDF…` menu items can show it.
+ *  `Print…` menu item can show it.
  *
  *  **The menu is app-wide while the condition is per window**, so what is sent is
  *  this window's answer and Rust decides which window's answer the menu shows.
- *  It is the same flag the two chords read (`lib/markdown-preview`), reported
+ *  It is the same flag the print chord reads (`lib/markdown-preview`), reported
  *  rather than re-derived. */
 export function reportMarkdownPreview(active: boolean): Promise<void> {
   return invoke<void>('report_markdown_preview', { active });
+}
+
+/** Whether this window's active view exports as PDF (`lib/pdf-target`), for
+ *  `Export as PDF…` — per window, as the preview gate is. */
+export function reportPdfExportAvailable(available: boolean): Promise<void> {
+  return invoke<void>('report_pdf_export_available', { available });
 }
 
 /** Whether this window's active view has find, for the Edit menu's three find
@@ -150,9 +157,10 @@ export async function pickPdfDestination(defaultPath?: string): Promise<string |
  *  `@media print` changes what is painted rather than what is paginated.
  *
  *  Unlike `printWindow`, resolving does mean the platform reported the file
- *  written — which is what makes it worth telling the reader when it rejects. */
-export function writeWindowPdf(path: string): Promise<void> {
-  return invoke('write_window_pdf', { path });
+ *  written — which is what makes it worth telling the reader when it rejects.
+ *  `paper` absent is the markdown preview's paper. */
+export function writeWindowPdf(path: string, paper: PdfPaper | null = null): Promise<void> {
+  return invoke('write_window_pdf', { path, paper });
 }
 
 /** Put a failure in front of the reader. Used where the app cannot leave one in a
