@@ -4,7 +4,7 @@ title: Show the native menu in the app's UI language
 status: In Review
 assignee: []
 created_date: '2026-11-26T23:57:00Z'
-updated_date: '2026-12-05T09:37:32Z'
+updated_date: '2026-12-05T10:19:16Z'
 labels:
   - feature
 dependencies: []
@@ -37,9 +37,9 @@ The native menu bar is English whatever language the app's UI is in. Every label
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 Where Rust reads the UI language at launch, and how a change reaches the menu, are settled at the start and recorded in the task
-- [ ] #2 With the UI language set to Japanese, every label mallow sets in the menu bar is Japanese on macOS, Windows and Linux, and with English it is English; whether the predefined items follow is measured and recorded per platform
+- [x] #2 With the UI language set to Japanese, every label mallow sets in the menu bar is Japanese on macOS, Windows and Linux, and with English it is English; whether the predefined items follow is measured and recorded per platform
 - [ ] #3 Changing the language in Settings relabels the menu in every open window without a restart
-- [ ] #4 With no stored language, the menu comes up in the same language the UI falls back to
+- [x] #4 With no stored language, the menu comes up in the same language the UI falls back to
 - [x] #5 Relabelling leaves ids, accelerators, the per-window enabled state and the Open Recent entries unchanged, and the label table per language is covered by a Rust unit test
 - [x] #6 AGENTS.md no longer describes the menu as English-only, and README says nothing that contradicts the result
 <!-- AC:END -->
@@ -82,4 +82,16 @@ The native menu bar is English whatever language the app's UI is in. Every label
 - AC #2: Windows と Linux での表示（定義済み項目の追従、`(&X)` の表示を含む）。
 - AC #3: 設定画面から言語を変えたときの貼り替え（複数ウィンドウ）。今回の計測は起動時とマウント時の報告による貼り替えだけで、設定画面は自動操作できなかった。Windows・Linux はウィンドウごとにメニューバーを持つので、全ウィンドウに反映されるかもそこで見る。
 - AC #4: UI のフォールバックが英語の場合だけ確認済み。OS が日本語で `lang` 未保存の場合、記録がない初回はマウントまで英語になる（判定どおり）。
+
+## オーナー確認（2026-12-05）
+
+- AC #2: Windows・Linux とも日本語 UI で mallow が設定する項目が日本語になった（編集メニューで確認）。定義済み項目も追従し、Windows・Linux では `(&X)` のニーモニック表記が出る。Linux の編集メニューに取り消す・やり直すがないのは従来どおり（muda の GTK バックエンドが持たない）。macOS は上の計測どおり。
+- AC #4: 確認 OK。
+- AC #3: Windows・macOS は設定画面で言語を変えた瞬間にメニューが変わった。**Linux は再起動するまで変わらなかった。**
+
+## Linux で即時に変わらなかった原因と対処
+
+- muda 0.20.0 の GTK バックエンドはサブメニュー見出しを `gtk::Box` の中の `AccelLabel` で描く（`create_gtk_submenu`）。`set_text` が呼ぶ `gtk_menu_item_set_label` は子が `GtkLabel` のときしか書き換えないので、見出しは muda の状態だけ更新され、画面は古いままになる。通常項目と定義済み項目は子が `GtkLabel` なので届くはず（ソースからの推定で、未計測）。
+- 対処として `rebuild_submenu_titles`（Linux のみ）を追加した。貼り替えのあと各トップレベルのサブメニューをメニューバーから外して同じ位置に戻し、muda が保持する項目から GTK のウィジェットを組み直す。File の中の Open Recent の見出しもこれで組み直される。項目自体は muda のものなので、id・アクセラレータ・有効/無効はそのまま戻る。
+- macOS 上で cfg を一時的に広げて型検査（clippy）だけ通した。Linux 実機での動作は未確認のため、AC #3 は Linux の再確認まで未チェックにしておく。
 <!-- SECTION:NOTES:END -->
