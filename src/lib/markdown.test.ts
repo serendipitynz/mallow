@@ -52,6 +52,27 @@ describe('renderMarkdown — normal rendering still works', () => {
     expect(html).toMatch(/markdown-alert/);
   });
 
+  it('loads the grammar of a fence when a document first asks for it', async () => {
+    await renderMarkdown('```json\n{}\n```\n');
+    const { html } = await renderMarkdown('```rust\nfn main() {}\n```\n');
+    expect(html).toContain('language-rust');
+  });
+
+  it('highlights a fence continuing a list item before any document loaded its grammar', async () => {
+    const { html } = await renderMarkdown('1. Build it\n\n    ```swift\n    let a = 1\n    ```\n');
+    expect(html).toContain('language-swift');
+  });
+
+  it('highlights a fence named by an alias of a curated language', async () => {
+    const { html } = await renderMarkdown('```sh\nls -la\n```\n');
+    expect(html).toContain('language-sh');
+  });
+
+  it('shows a language outside the curated set as plain text', async () => {
+    const { html } = await renderMarkdown('```haskell\nmain = pure ()\n```\n');
+    expect(html).toContain('language-text');
+  });
+
   it('highlights fenced code blocks with Shiki', async () => {
     const { html } = await renderMarkdown('```js\nconst a = 1;\n```\n');
     expect(html).toMatch(/<pre class="shiki/);

@@ -2,7 +2,7 @@ import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import type { ShikiTransformer } from 'shiki';
 import { setFindTarget } from '../lib/find-target';
 import { useT } from '../lib/i18n';
-import { getHighlighter, SHIKI_THEMES, stripPreBackground } from '../lib/shiki';
+import { fenceLanguages, highlighterFor, loadedLanguageOr, SHIKI_THEMES, stripPreBackground } from '../lib/shiki';
 import { countLines, highlightSkipReason, shownSource } from '../lib/source-cap';
 import { onSourceWrapChange, readSourceWrap } from '../lib/source-wrap';
 import { Notice } from './Notice';
@@ -61,11 +61,14 @@ export function SourceView({ source, lang, errorLine }: SourceViewProps) {
       return;
     }
     let cancelled = false;
-    getHighlighter().then((hl) => {
+    // A markdown source highlights the blocks it fences in their own languages,
+    // so their grammars are loaded with the markdown one.
+    const langs = lang === 'markdown' ? [lang, ...fenceLanguages(code)] : [lang];
+    highlighterFor(langs).then((hl) => {
       if (cancelled) {
         return;
       }
-      const resolvedLang = hl.getLoadedLanguages().includes(lang) ? lang : 'text';
+      const resolvedLang = loadedLanguageOr(hl, lang);
       const transformers: ShikiTransformer[] = [stripPreBackground];
       if (errorLine !== undefined) {
         transformers.push(errorLineTransformer(errorLine));

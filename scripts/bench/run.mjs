@@ -3,6 +3,7 @@
 //
 //   node scripts/bench/run.mjs measure --apps mallow,marky --targets small,large
 //        [--runs 5] [--cold] [--route open|args] [--settle 20] [--out <file.jsonl>]
+//        [--app-path mallow=<path/to/mallow.app>]
 //   node scripts/bench/run.mjs summary <file.jsonl>...
 //   node scripts/bench/run.mjs restore-mallow
 //
@@ -135,7 +136,7 @@ async function quit(appPath) {
 function memory(pid) {
   const pids = responsiblePids(pid);
   const tmp = join(benchDir, 'footprint.json');
-  spawnSync('footprint', ['-j', tmp, '--noCategories', ...pids.flatMap((p) => ['-p', String(p)])], {
+  spawnSync('footprint', ['-j', tmp, ...pids.flatMap((p) => ['-p', String(p)])], {
     stdio: 'ignore',
   });
   const footprint = JSON.parse(readFileSync(tmp, 'utf8'));
@@ -150,6 +151,17 @@ function memory(pid) {
     pid: p.pid,
     footprintMiB: p.footprint / 2 ** 20,
     rssMiB: (rss[p.pid] ?? 0) / 1024,
+    // What a WebContent process holds is the part that differs between apps
+    // (doc-3), so its footprint is kept per kind of memory; the categories of
+    // the other processes are left out to keep a record readable.
+    ...(p.name === 'com.apple.WebKit.WebContent' && {
+      categoriesMiB: Object.fromEntries(
+        Object.entries(p.categories ?? {})
+          .map(([name, c]) => [name, c.dirty / 2 ** 20])
+          .filter(([, mib]) => mib >= 0.5)
+          .sort(([, a], [, b]) => b - a),
+      ),
+    }),
   }));
   return {
     footprintMiB: footprint['total footprint'] / 2 ** 20,
@@ -177,6 +189,17 @@ async function measure(args) {
   const cold = args.includes('--cold');
   const route = flag(args, '--route', 'open');
   const out = resolve(flag(args, '--out', join(benchDir, 'results', `${new Date().toISOString().slice(0, 10)}.jsonl`)));
+  // A build under test is measured from where it was built rather than by
+  // replacing the copy in /Applications, which is the reader's own install.
+  // mallow is single-instance across copies, so none may be running.
+  const appPathOverride = flag(args, '--app-path', null);
+  if (appPathOverride) {
+    const [name, path] = appPathOverride.split(/=(.*)/s);
+    if (!APPS[name] || !path) {
+      throw new Error(`--app-path takes <app>=<path>, one of ${Object.keys(APPS).join(', ')}`);
+    }
+    APPS[name] = resolve(path);
+  }
   mkdirSync(join(dirname(out), 'png'), { recursive: true });
 
   for (const app of apps) {

@@ -25,6 +25,11 @@ describe('isDeck', () => {
 });
 
 describe('renderDeck — the split and the directives', () => {
+  it('highlights a code block in a language no document has asked for yet', async () => {
+    const { slides } = await renderDeck(deck('# One\n\n```kotlin\nval a = 1\n```\n'));
+    expect(slides[0]).toContain('language-kotlin');
+  });
+
   it('splits at every horizontal rule, one inline SVG per slide', async () => {
     const { slides, size } = await renderDeck(deck('# One\n\n---\n\n# Two\n\n---\n\n# Three\n'));
     expect(slides).toHaveLength(3);
