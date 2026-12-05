@@ -127,7 +127,7 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   キーと軌跡の寿命。純粋関数）、`present`（発表の
   コードとウィンドウの発表者）、`code-side`（スライドのコードブロックを Shiki のどちらの
   トークンで描くか。算出色から読んだ、ブロックが載る地の側。decision-19 の改訂）、
-  `shiki`（ハイライタ singleton +
+  `shiki`（ハイライタ singleton、文書ごとに読み込む文法 +
   `stripPreBackground`）、`mermaid` + `mermaid-copy` + `codeblock`（命令的 DOM 強化）、
   `frontmatter`、`config-parse`、`source-cap`（ソースビューの上限）、
   `delimited`（CSV/TSV パーサ + 表ビューの上限）、
@@ -952,6 +952,19 @@ Comments と Functions の規約は機械的に検査されない。コメント
   タイトルは変わらないため `core:window:allow-set-title` 権限が必要。
 - Shiki のデュアルテーマ: light はインライン、dark は `--shiki-dark` として出力し
   `on-dark` で差し替え。コードのトークン色はパレットに関わらず github-light/dark のまま。
+- **文法は文書がその言語を初めて求めたときに読み込み、起動時や最初の描画でまとめて読み込まない**
+  （TASK-73）。ハイライタは 2 つのテーマだけで作り、文法は持たない。`highlighterFor` が
+  呼び出し側の挙げる言語 — 文書のコードブロックの言語（`fenceLanguages`）、ソースビューの言語、
+  Markdown のソースビューではその両方 — を `LANGS` の範囲で読み込む。`LANGS` を最初の描画で
+  すべて読み込んでいたときは、文書が何を使っていても WebContent に約 120 MiB が残っていた
+  （doc-2 の手順で Small が 296 → 176 MiB）。**ハイライトする入口はすべて先に `highlighterFor`
+  を通すこと**: `getHighlighter` だけでは、その時点で読み込み済みの文法しか使えないため、
+  新しい呼び出し側は別のビューがその文法を読み込むまでコードを素のテキストで表示してしまう。
+  **素のテキストへのフォールバックは各ブロックでの `loadedLanguageOr` で行い、markdown-it
+  プラグインの `fallbackLanguage` は使わない**。後者はプラグインを組み込んだ時点（どの文書より前）
+  の読み込み済み文法で判定するので、すべてのブロックがフォールバックしてしまう。`LANGS` に
+  `glsl`・`regexp`・`haml` も入れているのは、キュレーション済みの文法がこれらを埋め込んでおり、
+  一括読み込みのころはハイライトされていたため。入れておけば、それらのコードブロックの色は変わらない。
 - **`SourceView` には上限があり、それがあるからこそ退避先として使える。**
   `HIGHLIGHT_MAX_BYTES`（UTF-8 で 256 KiB）または `HIGHLIGHT_MAX_LINES`（10,000）を
   超えたら — どちらも `lib/source-cap` — Shiki をそもそも呼ばない。Shiki のコストは
@@ -1893,6 +1906,7 @@ Comments と Functions の規約は機械的に検査されない。コメント
   ディレクトリから解決する走査）・
   `kinari`（decision-19 §7 がリリースから取るもの、通知が名指す版）・
   `code-side`（半透明の層を重ねて求める地と、その輝度から決まる側）・
+  `shiki`（文書のコードブロックが挙げる言語と、キュレーション済みの名前から文法 ID への解決）・
   `custom-emoji`＝Tauri 層を
   モック）をカバーする。
   Node 環境で走るため jsdom/GUI は不要。markdown のテストはファイル先頭の `vi.setConfig` 1 行で

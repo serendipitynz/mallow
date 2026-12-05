@@ -142,8 +142,8 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   its trail — pure), `present` (the present chords and the window's
   presenter), `code-side` (which of Shiki's token sets a slide's code block is
   drawn with: the side of the ground it sits on, read from computed colours —
-  decision-19's amendment), `shiki` (highlighter singleton +
-  `stripPreBackground`), `mermaid` + `mermaid-copy` + `codeblock` (imperative DOM
+  decision-19's amendment), `shiki` (highlighter singleton, the grammars
+  loaded per document + `stripPreBackground`), `mermaid` + `mermaid-copy` + `codeblock` (imperative DOM
   enhancements), `frontmatter`, `config-parse`, `source-cap` (source-view size
   caps), `delimited` (CSV/TSV parser + table caps), `xml-tree` (XML DOM → bounded
   tree model + parse-error text), `html-doc` (HTML markup transform + render
@@ -1083,6 +1083,21 @@ hold rather than as an exhaustive style guide.
   Tauri window title, so this needs the `core:window:allow-set-title` capability.
 - Shiki dual theme: light is inlined, dark emitted as `--shiki-dark` and swapped
   under `on-dark`. Code token colors stay github-light/dark regardless of palette.
+- **A grammar is loaded when a document first asks for its language, never up
+  front** (TASK-73). The highlighter is created with the two themes and no
+  grammar; `highlighterFor` loads the languages a caller names — a document's
+  fence languages (`fenceLanguages`), a source view's own, and for a markdown
+  source both — restricted to `LANGS`. Loading all of `LANGS` at the first render
+  held about 120 MiB in WebContent whatever the document used (Small 296 → 176
+  MiB with doc-2's procedure). **Every highlighting entry has to go through
+  `highlighterFor` first**: `getHighlighter` alone hands back whatever happens to
+  be loaded, so a new caller would show its code as plain text until another view
+  loaded the grammar. **The plain-text fallback is `loadedLanguageOr` at each
+  block, not the markdown-it plugin's `fallbackLanguage`**, which tests against
+  the grammars loaded when the plugin was installed — that is before any
+  document, so every block would fall back. `LANGS` also lists `glsl`, `regexp`
+  and `haml`: the curated grammars embed them, so they were highlightable while
+  everything was loaded, and keeping them keeps those fences coloured.
 - **`SourceView` is capped, and that cap is what makes it a safe fallback.**
   Above `HIGHLIGHT_MAX_BYTES` (256 KiB of UTF-8) or `HIGHLIGHT_MAX_LINES`
   (10,000) — both in `lib/source-cap` — Shiki is not called at all, because its
@@ -2155,7 +2170,8 @@ hold rather than as an exhaustive style guide.
   and conflicting names, the walk with `url()` against the theme's directory),
   `kinari` (what decision-19 §7 takes from the release, and the notice naming its
   version), `code-side` (the ground composited from translucent layers and the side
-  its luminance gives), and
+  its luminance gives), `shiki` (the languages a document's fences name, and the
+  curated names resolved to grammar ids), and
   `custom-emoji` with the Tauri layer mocked). Run a Node environment, so no jsdom/GUI is needed. The
   markdown suite raises its timeout with one `vi.setConfig` at the top of the
   file — not a third argument per `it` (the formatter expands a three-argument
