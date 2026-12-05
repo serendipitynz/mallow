@@ -1,10 +1,10 @@
 ---
 id: TASK-75
 title: Show the native menu in the app's UI language
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-26T23:57:00Z'
-updated_date: '2026-12-05T11:11:02Z'
+updated_date: '2026-12-05T21:15:41Z'
 labels:
   - feature
 dependencies: []
@@ -96,4 +96,6 @@ The native menu bar is English whatever language the app's UI is in. Every label
 - macOS 上で cfg を一時的に広げて型検査（clippy）だけ通した。Linux 実機での動作は未確認のため、AC #3 は Linux の再確認まで未チェックにしておく。
 
 - AC #3（2026-12-06 オーナー確認）: `rebuild_submenu_titles` を入れた Linux ビルドで、設定画面から言語を変えると再起動なしでメニューが切り替わった。
+
+- PR #158 でマージ（2026-12-06、321b6fa）。
 <!-- SECTION:NOTES:END -->
