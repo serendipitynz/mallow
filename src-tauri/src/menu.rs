@@ -21,8 +21,11 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use tauri::menu::{Menu, MenuItem, MenuItemBuilder, Submenu, SubmenuBuilder};
+use tauri::menu::{Menu, MenuItem, MenuItemBuilder, PredefinedMenuItem, Submenu, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow, Window, Wry};
+use tauri_plugin_store::{JsonValue, StoreExt};
+
+use crate::menu_text::{text, Label, MenuLanguage, MAC_WORDING};
 
 /// Fixed menu-item ids. A recent folder's id is **the folder path itself**, never
 /// an index into the list: an index needs an id → path mapping kept in step with
@@ -48,6 +51,9 @@ const FIND_NEXT: &str = "edit:find-next";
 const FIND_PREVIOUS: &str = "edit:find-previous";
 const INSTALL_COMMAND: &str = "app:install-command";
 const UNINSTALL_COMMAND: &str = "app:uninstall-command";
+/// The disabled entry Open Recent shows when the list is empty. It has an id of
+/// its own so a relabel can find it, and it is never sent, being disabled.
+const NO_RECENT: &str = "recent:none";
 /// Unprefixed because it predates this module and nothing is gained by churning
 /// it; the event it sends is still `menu:settings`.
 const SETTINGS: &str = "settings";
@@ -96,9 +102,22 @@ const FIND_NEXT_ACCELERATOR: &str = "F3";
 #[cfg(not(target_os = "macos"))]
 const FIND_PREVIOUS_ACCELERATOR: &str = "Shift+F3";
 
-/// What is shown in place of the recent folders when there are none. Disabled, so
-/// it reads as the list being empty rather than as an entry that does nothing.
-const NO_RECENT_TEXT: &str = "No Recent Folders";
+/// The store `src/lib/settings.ts` reads, named identically so both sides resolve
+/// the same path (`recent.rs` says what sharing one instance costs).
+const SETTINGS_STORE: &str = "settings.json";
+
+/// Where the language the menu was last labelled in is kept between launches.
+///
+/// **Rust owns this key, and it is a record rather than a preference.** The UI
+/// language is `lib/i18n`'s, in the WebView's localStorage, which Rust cannot
+/// read — and the menu is built in `setup`, before any window exists to say what
+/// it is. So each window reports the language it is showing
+/// (`report_ui_language`), and what was reported last is what the next launch's
+/// menu is built in. A second copy of the preference in settings.json was the
+/// alternative (TASK-75), and it would need a migration and keeping two writes
+/// in step, where this needs neither: a window's report is the language the UI
+/// actually resolved, fallback included.
+const MENU_LANGUAGE_KEY: &str = "menuLanguage";
 
 /// The parts of the menu that change after it is built, plus what they change
 /// from.
@@ -116,6 +135,12 @@ pub struct MenuState {
     back: MenuItem<Wry>,
     forward: MenuItem<Wry>,
     find: [MenuItem<Wry>; 3],
+    /// Every item and submenu whose text follows the UI language, with the label
+    /// it carries. Open Recent's empty entry is not here: it is rebuilt with the
+    /// list, so it is found in the submenu when it is relabelled.
+    labelled: Vec<(Label, Labelled)>,
+    /// The language the labels are in now.
+    language: Mutex<MenuLanguage>,
     /// window label → whether that window's active view is a markdown preview.
     previews: Mutex<HashMap<String, bool>>,
     /// window label → whether that window's active view can be exported as PDF.
@@ -124,6 +149,24 @@ pub struct MenuState {
     moves: Mutex<HashMap<String, HistoryMoves>>,
     /// window label → whether that window's active view has find.
     finds: Mutex<HashMap<String, bool>>,
+}
+
+/// A handle whose text can be set, whichever of the three kinds it is.
+#[derive(Clone)]
+enum Labelled {
+    Item(MenuItem<Wry>),
+    Predefined(PredefinedMenuItem<Wry>),
+    Submenu(Submenu<Wry>),
+}
+
+impl Labelled {
+    fn set_text(&self, text: &str) -> tauri::Result<()> {
+        match self {
+            Self::Item(item) => item.set_text(text),
+            Self::Predefined(item) => item.set_text(text),
+            Self::Submenu(submenu) => submenu.set_text(text),
+        }
+    }
 }
 
 /// Whether a window's visit history has anywhere to go in each direction.
@@ -157,6 +200,9 @@ pub enum MenuAction {
     FindPrevious,
     InstallCommand,
     UninstallCommand,
+    /// Open Recent's empty entry, which is disabled and so never chosen. Mapped
+    /// so its id is never read as a folder path.
+    NoRecentFolders,
 }
 
 pub fn menu_action(id: &str) -> MenuAction {
@@ -177,6 +223,7 @@ pub fn menu_action(id: &str) -> MenuAction {
         FIND_PREVIOUS => MenuAction::FindPrevious,
         INSTALL_COMMAND => MenuAction::InstallCommand,
         UNINSTALL_COMMAND => MenuAction::UninstallCommand,
+        NO_RECENT => MenuAction::NoRecentFolders,
         path => MenuAction::OpenRecent(path.to_string()),
     }
 }
@@ -361,7 +408,10 @@ fn fill_recent(app: &AppHandle, state: &MenuState, folders: &[String]) -> tauri:
 
     let home = home_dir();
     if folders.is_empty() {
-        let empty = MenuItemBuilder::new(NO_RECENT_TEXT).enabled(false).build(app)?;
+        let language = state.language.lock().map(|language| *language).unwrap_or_default();
+        let empty = MenuItemBuilder::with_id(NO_RECENT, text(language, Label::NoRecentFolders, MAC_WORDING))
+            .enabled(false)
+            .build(app)?;
         state.recent.append(&empty)?;
     }
     for folder in folders {
@@ -460,6 +510,112 @@ pub fn report_find_available(available: bool, window: Window) -> Result<(), Stri
         .insert(window.label().to_string(), available);
     apply_focused_gates(app);
     Ok(())
+}
+
+/// Label the menu in the language this window's UI is showing, and keep it for
+/// the next launch.
+///
+/// **Every window reports, whenever its language changes and once at mount**,
+/// which is a predicate rather than a call beside the language setting: a change
+/// made in Settings reaches the other windows as `settings:change`, and each one
+/// reports what it then shows. The menu is one app-wide object whose items every
+/// window's menu bar shares, so the first report relabels all of them and the
+/// rest find nothing to do. The mount-time report is what corrects a menu built
+/// before any report was kept, and what makes a UI that fell back to the OS
+/// locale label the menu in the same language.
+///
+/// **Only the text changes** — no item is rebuilt, so ids, accelerators, enabled
+/// state and the Open Recent entries stay as they are. Linux is the exception for
+/// the submenu titles alone (`rebuild_submenu_titles`), and even there what is
+/// rebuilt is GTK's widgets, from items that keep all of those.
+///
+/// **Answers `Ok` and writes nothing where there is no menu**: an unattended
+/// build builds none, and a measurement run must leave settings.json as it found
+/// it.
+#[tauri::command]
+pub fn report_ui_language(language: String, window: Window) -> Result<(), String> {
+    let app = window.app_handle();
+    let Some(state) = app.try_state::<MenuState>() else {
+        return Ok(());
+    };
+    let language = MenuLanguage::from_code(&language).ok_or_else(|| format!("not a UI language: {language}"))?;
+    // Released before any item is touched: setting a label waits on the main
+    // thread (tauri-2.12.5 `src/menu/mod.rs:26-40`), and the main thread is where
+    // Clear Recent reads this lock while rebuilding Open Recent.
+    {
+        let mut current = state.language.lock().map_err(|e| e.to_string())?;
+        if *current == language {
+            return Ok(());
+        }
+        *current = language;
+    }
+    relabel(&state, language);
+    #[cfg(target_os = "linux")]
+    if let Err(e) = rebuild_submenu_titles(app) {
+        eprintln!("mallow: the menu bar's titles could not be rebuilt ({e})");
+    }
+    app.store(SETTINGS_STORE)
+        .map_err(|e| e.to_string())?
+        .set(MENU_LANGUAGE_KEY, language.code());
+    Ok(())
+}
+
+/// Set every label to `language`'s text. A label that cannot be set is logged
+/// and the rest are still set, so one failure leaves one entry behind rather
+/// than the menu.
+fn relabel(state: &MenuState, language: MenuLanguage) {
+    for (label, item) in &state.labelled {
+        if let Err(e) = item.set_text(text(language, *label, MAC_WORDING)) {
+            eprintln!("mallow: a menu label could not be set ({label:?}: {e})");
+        }
+    }
+    let empty = state.recent.items().ok().and_then(|items| {
+        items
+            .into_iter()
+            .find(|item| item.id() == NO_RECENT)
+            .and_then(|item| item.as_menuitem().cloned())
+    });
+    if let Some(empty) = empty {
+        if let Err(e) = empty.set_text(text(language, Label::NoRecentFolders, MAC_WORDING)) {
+            eprintln!("mallow: a menu label could not be set (NoRecentFolders: {e})");
+        }
+    }
+}
+
+/// Put GTK's widgets for every top-level submenu back from what muda holds, which
+/// after `relabel` is the new text.
+///
+/// **A submenu's title on GTK is a label packed inside a box** (muda-0.20.0
+/// `src/platform_impl/gtk/mod.rs`, `create_gtk_submenu`), and
+/// `gtk_menu_item_set_label` only reaches a label that is the item's own child,
+/// so `set_text` records the new title and leaves the one on screen — measured on
+/// Ubuntu 24.04, where a language change reached the menu bar only on a relaunch.
+/// Taking each submenu out of the bar and putting it back at its place builds its
+/// widgets again in every window, Open Recent's title inside File included. The
+/// items themselves are muda's and are untouched, so ids, accelerators and enabled
+/// state come back as they were.
+#[cfg(target_os = "linux")]
+fn rebuild_submenu_titles(app: &AppHandle) -> tauri::Result<()> {
+    let Some(menu) = app.menu() else {
+        return Ok(());
+    };
+    for (position, item) in menu.items()?.into_iter().enumerate() {
+        if let Some(submenu) = item.as_submenu() {
+            menu.remove_at(position)?;
+            menu.insert(submenu, position)?;
+        }
+    }
+    Ok(())
+}
+
+/// The language a stored `menuLanguage` names, or English where there is none
+/// or it names no language this build has.
+fn stored_language(value: Option<JsonValue>) -> MenuLanguage {
+    value
+        .as_ref()
+        .and_then(JsonValue::as_str)
+        .and_then(MenuLanguage::from_code)
+        .unwrap_or_default()
 }
 
 /// Enable or disable every entry gated per window — `Print…` and `Export as PDF…`
@@ -597,6 +753,7 @@ pub fn handle_event(app: &AppHandle, id: &str) {
             }
         }
         MenuAction::Exit => app.exit(0),
+        MenuAction::NoRecentFolders => {}
     }
 }
 
@@ -614,58 +771,100 @@ pub fn handle_event(app: &AppHandle, id: &str) {
 /// ubuntu's. An unused function is cheaper than an arm nothing type-checks.
 #[cfg_attr(unattended, allow(dead_code))]
 pub fn init(app: &AppHandle) -> tauri::Result<()> {
-    let new_window = MenuItemBuilder::with_id(NEW_WINDOW, "New Window")
-        .accelerator("CmdOrCtrl+N")
-        .build(app)?;
-    let open = MenuItemBuilder::with_id(OPEN, "Open…")
-        .accelerator("CmdOrCtrl+O")
-        .build(app)?;
-    let recent = SubmenuBuilder::new(app, "Open Recent").build()?;
-    let clear_recent = MenuItemBuilder::with_id(CLEAR_RECENT, "Clear Recent").build(app)?;
+    let language = stored_language(
+        app.store(SETTINGS_STORE)
+            .ok()
+            .and_then(|store| store.get(MENU_LANGUAGE_KEY)),
+    );
+    let t = move |label: Label| text(language, label, MAC_WORDING);
+    let mut labels = Labels::default();
+
+    let new_window = labels.item(
+        Label::NewWindow,
+        MenuItemBuilder::with_id(NEW_WINDOW, t(Label::NewWindow))
+            .accelerator("CmdOrCtrl+N")
+            .build(app)?,
+    );
+    let open = labels.item(
+        Label::Open,
+        MenuItemBuilder::with_id(OPEN, t(Label::Open))
+            .accelerator("CmdOrCtrl+O")
+            .build(app)?,
+    );
+    let recent = labels.submenu(Label::OpenRecent, SubmenuBuilder::new(app, t(Label::OpenRecent)).build()?);
+    let clear_recent =
+        labels.item(Label::ClearRecent, MenuItemBuilder::with_id(CLEAR_RECENT, t(Label::ClearRecent)).build(app)?);
     // **Both start disabled and neither is ever enabled by the menu itself.** A
     // window has to report a markdown preview first, and at this point no window
     // exists at all.
-    let print = MenuItemBuilder::with_id(PRINT, "Print…")
-        .accelerator("CmdOrCtrl+P")
-        .enabled(false)
-        .build(app)?;
-    let export_pdf = MenuItemBuilder::with_id(EXPORT_PDF, "Export as PDF…")
-        .accelerator("CmdOrCtrl+E")
-        .enabled(false)
-        .build(app)?;
-    let settings = MenuItemBuilder::with_id(SETTINGS, "Settings…")
-        .accelerator("CmdOrCtrl+,")
-        .build(app)?;
+    let print = labels.item(
+        Label::Print,
+        MenuItemBuilder::with_id(PRINT, t(Label::Print))
+            .accelerator("CmdOrCtrl+P")
+            .enabled(false)
+            .build(app)?,
+    );
+    let export_pdf = labels.item(
+        Label::ExportPdf,
+        MenuItemBuilder::with_id(EXPORT_PDF, t(Label::ExportPdf))
+            .accelerator("CmdOrCtrl+E")
+            .enabled(false)
+            .build(app)?,
+    );
+    let settings = labels.item(
+        Label::Settings,
+        MenuItemBuilder::with_id(SETTINGS, t(Label::Settings))
+            .accelerator("CmdOrCtrl+,")
+            .build(app)?,
+    );
     // A plain item rather than a check item: a check would have to follow a
     // preference that changes from any window, and `settings.rs` relays changes
     // without reading what they carry. The toolbar's toggle states it instead.
-    let toggle_explorer = MenuItemBuilder::with_id(TOGGLE_EXPLORER, "Toggle Explorer")
-        .accelerator("CmdOrCtrl+B")
-        .build(app)?;
+    let toggle_explorer = labels.item(
+        Label::ToggleExplorer,
+        MenuItemBuilder::with_id(TOGGLE_EXPLORER, t(Label::ToggleExplorer))
+            .accelerator("CmdOrCtrl+B")
+            .build(app)?,
+    );
     // Disabled until the focused window reports a history with somewhere to go,
     // for the reason `Print…` starts disabled.
-    let back = MenuItemBuilder::with_id(BACK, "Back")
-        .accelerator(BACK_ACCELERATOR)
-        .enabled(false)
-        .build(app)?;
-    let forward = MenuItemBuilder::with_id(FORWARD, "Forward")
-        .accelerator(FORWARD_ACCELERATOR)
-        .enabled(false)
-        .build(app)?;
+    let back = labels.item(
+        Label::Back,
+        MenuItemBuilder::with_id(BACK, t(Label::Back))
+            .accelerator(BACK_ACCELERATOR)
+            .enabled(false)
+            .build(app)?,
+    );
+    let forward = labels.item(
+        Label::Forward,
+        MenuItemBuilder::with_id(FORWARD, t(Label::Forward))
+            .accelerator(FORWARD_ACCELERATOR)
+            .enabled(false)
+            .build(app)?,
+    );
     // Disabled until the focused window reports a view that has find.
     let find = [
-        MenuItemBuilder::with_id(FIND, "Find…")
-            .accelerator("CmdOrCtrl+F")
-            .enabled(false)
-            .build(app)?,
-        MenuItemBuilder::with_id(FIND_NEXT, "Find Next")
-            .accelerator(FIND_NEXT_ACCELERATOR)
-            .enabled(false)
-            .build(app)?,
-        MenuItemBuilder::with_id(FIND_PREVIOUS, "Find Previous")
-            .accelerator(FIND_PREVIOUS_ACCELERATOR)
-            .enabled(false)
-            .build(app)?,
+        labels.item(
+            Label::Find,
+            MenuItemBuilder::with_id(FIND, t(Label::Find))
+                .accelerator("CmdOrCtrl+F")
+                .enabled(false)
+                .build(app)?,
+        ),
+        labels.item(
+            Label::FindNext,
+            MenuItemBuilder::with_id(FIND_NEXT, t(Label::FindNext))
+                .accelerator(FIND_NEXT_ACCELERATOR)
+                .enabled(false)
+                .build(app)?,
+        ),
+        labels.item(
+            Label::FindPrevious,
+            MenuItemBuilder::with_id(FIND_PREVIOUS, t(Label::FindPrevious))
+                .accelerator(FIND_PREVIOUS_ACCELERATOR)
+                .enabled(false)
+                .build(app)?,
+        ),
     ];
 
     let about = tauri::menu::AboutMetadataBuilder::new()
@@ -678,6 +877,8 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
 
     let (menu, window_menu) = compose(
         app,
+        &mut labels,
+        t,
         &new_window,
         &open,
         &recent,
@@ -702,6 +903,8 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         back,
         forward,
         find,
+        labelled: labels.0,
+        language: Mutex::new(language),
         previews: Mutex::new(HashMap::new()),
         exports: Mutex::new(HashMap::new()),
         moves: Mutex::new(HashMap::new()),
@@ -709,6 +912,29 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     });
     refresh_recent(app);
     Ok(())
+}
+
+/// What `init` collects for `MenuState::labelled`: each handle is recorded as it
+/// is built and handed back, so an item cannot be built without being relabelled.
+#[derive(Default)]
+struct Labels(Vec<(Label, Labelled)>);
+
+#[cfg_attr(unattended, allow(dead_code))]
+impl Labels {
+    fn item(&mut self, label: Label, item: MenuItem<Wry>) -> MenuItem<Wry> {
+        self.0.push((label, Labelled::Item(item.clone())));
+        item
+    }
+
+    fn predefined(&mut self, label: Label, item: PredefinedMenuItem<Wry>) -> PredefinedMenuItem<Wry> {
+        self.0.push((label, Labelled::Predefined(item.clone())));
+        item
+    }
+
+    fn submenu(&mut self, label: Label, submenu: Submenu<Wry>) -> Submenu<Wry> {
+        self.0.push((label, Labelled::Submenu(submenu.clone())));
+        submenu
+    }
 }
 
 /// Cut / Copy / Paste / Select All everywhere, with Undo and Redo ahead of them
@@ -731,21 +957,30 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
 /// acting on an assumption about behaviour nobody has looked at, and a viewed
 /// document's own controls are reachable whatever one thinks of the workflow.
 #[cfg_attr(unattended, allow(dead_code))]
-fn edit_submenu(app: &AppHandle, find: &[MenuItem<Wry>; 3]) -> tauri::Result<Submenu<Wry>> {
-    let builder = SubmenuBuilder::new(app, "Edit");
+fn edit_submenu(
+    app: &AppHandle,
+    labels: &mut Labels,
+    t: impl Fn(Label) -> &'static str,
+    find: &[MenuItem<Wry>; 3],
+) -> tauri::Result<Submenu<Wry>> {
+    let builder = SubmenuBuilder::new(app, t(Label::Edit));
     #[cfg(not(target_os = "linux"))]
-    let builder = builder.undo().redo().separator();
+    let builder = builder
+        .item(&labels.predefined(Label::Undo, PredefinedMenuItem::undo(app, Some(t(Label::Undo)))?))
+        .item(&labels.predefined(Label::Redo, PredefinedMenuItem::redo(app, Some(t(Label::Redo)))?))
+        .separator();
     let [find, find_next, find_previous] = find;
-    builder
-        .cut()
-        .copy()
-        .paste()
-        .select_all()
+    let edit_menu = builder
+        .item(&labels.predefined(Label::Cut, PredefinedMenuItem::cut(app, Some(t(Label::Cut)))?))
+        .item(&labels.predefined(Label::Copy, PredefinedMenuItem::copy(app, Some(t(Label::Copy)))?))
+        .item(&labels.predefined(Label::Paste, PredefinedMenuItem::paste(app, Some(t(Label::Paste)))?))
+        .item(&labels.predefined(Label::SelectAll, PredefinedMenuItem::select_all(app, Some(t(Label::SelectAll)))?))
         .separator()
         .item(find)
         .item(find_next)
         .item(find_previous)
-        .build()
+        .build()?;
+    Ok(labels.submenu(Label::Edit, edit_menu))
 }
 
 /// Register the macOS Window submenu with AppKit, **after the menu is the
@@ -778,10 +1013,15 @@ fn register_windows_menu(_window_menu: Option<Submenu<Wry>>) -> tauri::Result<()
 /// The second half of the answer is the macOS Window submenu, handed back rather
 /// than registered here — see `register_windows_menu` for why that ordering is
 /// load-bearing. It is `None` on every other platform.
+///
+/// **Every predefined item is given its text** rather than left to muda's
+/// English default, so it follows the UI language with the rest (TASK-75).
 #[cfg_attr(unattended, allow(dead_code))]
 #[allow(clippy::too_many_arguments)]
 fn compose(
     app: &AppHandle,
+    labels: &mut Labels,
+    t: impl Fn(Label) -> &'static str + Copy,
     new_window: &MenuItem<Wry>,
     open: &MenuItem<Wry>,
     recent: &Submenu<Wry>,
@@ -797,60 +1037,90 @@ fn compose(
 ) -> tauri::Result<(Menu<Wry>, Option<Submenu<Wry>>)> {
     // The same View menu on all three, and made of ordinary items only, so no
     // backend has a predefined kind it does not carry.
-    let view_menu = SubmenuBuilder::new(app, "View")
-        .item(toggle_explorer)
-        .separator()
-        .item(back)
-        .item(forward)
-        .build()?;
+    let view_menu = labels.submenu(
+        Label::View,
+        SubmenuBuilder::new(app, t(Label::View))
+            .item(toggle_explorer)
+            .separator()
+            .item(back)
+            .item(forward)
+            .build()?,
+    );
 
     #[cfg(target_os = "macos")]
     {
         // macOS alone: the binary is inside the bundle and on no `PATH`, while the
         // Windows installers and the Linux packages put a command there themselves
         // (TASK-62).
-        let install_command = MenuItemBuilder::with_id(INSTALL_COMMAND, "Install 'mallow' Command…").build(app)?;
-        let uninstall_command =
-            MenuItemBuilder::with_id(UNINSTALL_COMMAND, "Uninstall 'mallow' Command…").build(app)?;
+        let install_command = labels.item(
+            Label::InstallCommand,
+            MenuItemBuilder::with_id(INSTALL_COMMAND, t(Label::InstallCommand)).build(app)?,
+        );
+        let uninstall_command = labels.item(
+            Label::UninstallCommand,
+            MenuItemBuilder::with_id(UNINSTALL_COMMAND, t(Label::UninstallCommand)).build(app)?,
+        );
+        let about =
+            labels.predefined(Label::About, PredefinedMenuItem::about(app, Some(t(Label::About)), Some(about))?);
+        let services = labels.predefined(Label::Services, PredefinedMenuItem::services(app, Some(t(Label::Services)))?);
+        let hide = labels.predefined(Label::Hide, PredefinedMenuItem::hide(app, Some(t(Label::Hide)))?);
+        let hide_others =
+            labels.predefined(Label::HideOthers, PredefinedMenuItem::hide_others(app, Some(t(Label::HideOthers)))?);
+        let show_all = labels.predefined(Label::ShowAll, PredefinedMenuItem::show_all(app, Some(t(Label::ShowAll)))?);
+        let quit = labels.predefined(Label::Quit, PredefinedMenuItem::quit(app, Some(t(Label::Quit)))?);
+        // The app's name, in every language, so not a label.
         let app_menu = SubmenuBuilder::new(app, "mallow")
-            .about(Some(about))
+            .item(&about)
             .separator()
             .item(settings)
             .separator()
             .item(&install_command)
             .item(&uninstall_command)
             .separator()
-            .services()
+            .item(&services)
             .separator()
-            .hide()
-            .hide_others()
-            .show_all()
+            .item(&hide)
+            .item(&hide_others)
+            .item(&show_all)
             .separator()
-            .quit()
+            .item(&quit)
             .build()?;
 
         // `close_window` is the predefined item here and an ordinary one
         // everywhere else: muda derives a predefined item's accelerator from its
         // type and offers no setter (muda-0.20.0 `src/items/predefined.rs:661-667`),
         // which is `CmdOrCtrl+W` on macOS and `Alt+F4` elsewhere.
-        let file_menu = SubmenuBuilder::new(app, "File")
-            .item(new_window)
-            .item(open)
-            .item(recent)
-            .separator()
-            .item(clear_recent)
-            .separator()
-            .item(print)
-            .item(export_pdf)
-            .separator()
-            .close_window()
-            .build()?;
+        let close_window =
+            labels.predefined(Label::CloseWindow, PredefinedMenuItem::close_window(app, Some(t(Label::CloseWindow)))?);
+        let file_menu = labels.submenu(
+            Label::File,
+            SubmenuBuilder::new(app, t(Label::File))
+                .item(new_window)
+                .item(open)
+                .item(recent)
+                .separator()
+                .item(clear_recent)
+                .separator()
+                .item(print)
+                .item(export_pdf)
+                .separator()
+                .item(&close_window)
+                .build()?,
+        );
 
-        let edit_menu = edit_submenu(app, find)?;
+        let edit_menu = edit_submenu(app, labels, t, find)?;
 
         // Registering the submenu with AppKit is what makes it list the open
         // windows; Minimize and Zoom are this menu's own items.
-        let window_menu = SubmenuBuilder::new(app, "Window").minimize().maximize().build()?;
+        let minimize = labels.predefined(Label::Minimize, PredefinedMenuItem::minimize(app, Some(t(Label::Minimize)))?);
+        let zoom = labels.predefined(Label::Zoom, PredefinedMenuItem::maximize(app, Some(t(Label::Zoom)))?);
+        let window_menu = labels.submenu(
+            Label::Window,
+            SubmenuBuilder::new(app, t(Label::Window))
+                .item(&minimize)
+                .item(&zoom)
+                .build()?,
+        );
 
         let menu = tauri::menu::MenuBuilder::new(app)
             .item(&app_menu)
@@ -864,11 +1134,14 @@ fn compose(
 
     #[cfg(not(target_os = "macos"))]
     {
-        let close_window = MenuItemBuilder::with_id(CLOSE_WINDOW, "Close Window")
-            .accelerator("CmdOrCtrl+W")
-            .build(app)?;
+        let close_window = labels.item(
+            Label::CloseWindow,
+            MenuItemBuilder::with_id(CLOSE_WINDOW, t(Label::CloseWindow))
+                .accelerator("CmdOrCtrl+W")
+                .build(app)?,
+        );
 
-        let mut file_menu = SubmenuBuilder::new(app, "File")
+        let mut file_menu = SubmenuBuilder::new(app, t(Label::File))
             .item(new_window)
             .item(open)
             .item(recent)
@@ -884,26 +1157,28 @@ fn compose(
 
         // Quit is one of the predefined kinds GTK draws disabled, so on Linux it
         // is an ordinary item calling `AppHandle::exit`. On Windows the predefined one
-        // renders as "E&xit" (muda-0.20.0 `src/items/predefined.rs:443`) and
         // carries the platform's own quit behaviour.
         #[cfg(target_os = "linux")]
-        let exit = MenuItemBuilder::with_id(EXIT, "Exit").build(app)?;
-        #[cfg(target_os = "linux")]
         {
+            let exit = labels.item(Label::Exit, MenuItemBuilder::with_id(EXIT, t(Label::Exit)).build(app)?);
             file_menu = file_menu.item(&exit);
         }
         #[cfg(not(target_os = "linux"))]
         {
-            file_menu = file_menu.quit();
+            let exit = labels.predefined(Label::Exit, PredefinedMenuItem::quit(app, Some(t(Label::Exit)))?);
+            file_menu = file_menu.item(&exit);
         }
+        let file_menu = labels.submenu(Label::File, file_menu.build()?);
 
-        let edit_menu = edit_submenu(app, find)?;
+        let edit_menu = edit_submenu(app, labels, t, find)?;
 
         // About is in GTK's supported set, which is why Help needs no Linux arm.
-        let help_menu = SubmenuBuilder::new(app, "Help").about(Some(about)).build()?;
+        let about =
+            labels.predefined(Label::About, PredefinedMenuItem::about(app, Some(t(Label::About)), Some(about))?);
+        let help_menu = labels.submenu(Label::Help, SubmenuBuilder::new(app, t(Label::Help)).item(&about).build()?);
 
         let menu = tauri::menu::MenuBuilder::new(app)
-            .item(&file_menu.build()?)
+            .item(&file_menu)
             .item(&edit_menu)
             .item(&view_menu)
             .item(&help_menu)
@@ -934,6 +1209,7 @@ mod tests {
         assert_eq!(menu_action(FIND), MenuAction::Find);
         assert_eq!(menu_action(FIND_NEXT), MenuAction::FindNext);
         assert_eq!(menu_action(FIND_PREVIOUS), MenuAction::FindPrevious);
+        assert_eq!(menu_action(NO_RECENT), MenuAction::NoRecentFolders);
     }
 
     /// The id a recent entry carries is the path, which is what makes this the
@@ -965,9 +1241,22 @@ mod tests {
             FIND_PREVIOUS,
             INSTALL_COMMAND,
             UNINSTALL_COMMAND,
+            NO_RECENT,
         ] {
             assert!(!id.starts_with('/') && !id.starts_with('\\') && !id.contains('/') && !id.contains('\\'));
         }
+    }
+
+    /// The record a window's report leaves is what the next launch builds in;
+    /// with none, or one this build cannot read, the menu starts in English and the
+    /// first window's report relabels it.
+    #[test]
+    fn the_menu_starts_in_the_language_last_reported() {
+        assert_eq!(stored_language(Some(JsonValue::from("ja"))), MenuLanguage::Ja);
+        assert_eq!(stored_language(Some(JsonValue::from("en"))), MenuLanguage::En);
+        assert_eq!(stored_language(None), MenuLanguage::En);
+        assert_eq!(stored_language(Some(JsonValue::from("fr"))), MenuLanguage::En);
+        assert_eq!(stored_language(Some(JsonValue::from(1))), MenuLanguage::En);
     }
 
     #[test]

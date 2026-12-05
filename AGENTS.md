@@ -309,6 +309,28 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   `report_history_moves`, `report_find_available`)
   because the menu is not. See
   the gotcha below for what differs between the three platforms and why.
+  **The labels follow the UI language** (TASK-75): every window reports the
+  language its UI resolved (`report_ui_language`, from an effect on `lang` in
+  `App`), and the menu sets each item's text — predefined items included, since
+  muda's own text for them is English on every platform — without rebuilding
+  anything, so ids, accelerators, enabled state and Open Recent are untouched.
+  **Linux is the exception for the submenu titles**: GTK draws one from a label
+  packed inside a box, which `set_text` does not reach (measured on Ubuntu 24.04:
+  the bar followed a change only on a relaunch), so there each top-level submenu
+  is taken out of the bar and put back, which builds GTK's widgets again from
+  the items muda keeps (`rebuild_submenu_titles`).
+  The language lives in localStorage, which Rust cannot read, and the menu is
+  built before any window exists, so what a window reported last is kept as
+  `menuLanguage` in settings.json (a key Rust owns, a record rather than a
+  preference) and the next launch builds in it; with no record the menu starts
+  in English and the first window's report relabels it. The items AppKit adds
+  on its own (Close All, AutoFill, Enter Full Screen, the Window menu's entries)
+  are the system's and follow the system language.
+- `menu_text.rs` — the text of every menu label per UI language, with macOS's
+  wording apart from Windows' and Linux's. Labels are mnemonic-encoded, muda's
+  format everywhere: the English ones keep muda's markers so an English menu
+  reads as before, and a Japanese one carries `(&X)` on Windows and Linux exactly
+  where its English one marks a mnemonic, and none on macOS.
 - `session.rs` — the restored session: the `windows` key in settings.json, one
   entry per window open at quit (`{ label, folder, files, active }`), ordered
   least-recently-focused first. `report_window_content` is the command a window
@@ -324,7 +346,7 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   its place in the app-wide order, writes it to settings.json when the store is
   what holds it, and relays it to every window; plus `settings_read_stamp`, the
   place a window's own settings read is compared against. **It owns no setting
-  value** — `recent.rs` and `session.rs` are what own keys in settings.json — but
+  value** — `recent.rs`, `session.rs` and `menu.rs` are what own keys in settings.json — but
   it does own their **order**: `SettingsOrder` is one high-water mark for the
   whole process, and `effective_at` raises a stamp arriving at or below it past
   it rather than refusing it. **One mark rather than one per key**, because a
@@ -2168,8 +2190,10 @@ hold rather than as an exhaustive style guide.
 - Backend: `cargo fmt --check`, `cargo check` and `cargo test` inside
   `src-tauri/`. The `commands` module has unit tests (a small self-cleaning
   temp-dir helper, no `tempfile` dep); `watch`'s registry, `window`'s label
-  allocation and initial-location handover, `menu`'s id → action map and its
-  recent-entry label (home abbreviation and the `&` Win32 would swallow),
+  allocation and initial-location handover, `menu`'s id → action map, its
+  recent-entry label (home abbreviation and the `&` Win32 would swallow) and the
+  language a stored `menuLanguage` starts the menu in, `menu_text`'s label table
+  (every label in each language on both wordings, and the mnemonic rule),
   `recent`'s prune rule, `open_recent`'s four answers (including that a window
   already showing the folder does not divert the replace branch, and that a list
   emptied under the reader is told apart from a folder deleted under them), and
@@ -2535,9 +2559,6 @@ that keeps the hand-published draft's generated notes intact.
   same state. A return lands on a scroll ratio of a tree laid out at its default
   expansion, so a place inside a branch the reader opened is not recovered.
 - Math (KaTeX) is intentionally not implemented.
-- The native menu's labels are English on every platform whatever the app's UI
-  language is. The app's own UI has `ja` / `en`; it is `menu.rs`'s item text that
-  is untranslated, and README says so as deliberate rather than as a defect.
 - **The in-app Recent Folders list does not follow another window, and it is the
   one thing a window shows that does not.** `recentFolders` is outside
   `WritableKey`, so `settings:change` never carries it — this is a key the

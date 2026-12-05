@@ -66,8 +66,8 @@ type StoredChange = {
   [K in WritableKey]: { key: K; value: NonNullable<Settings[K]> | null };
 }[WritableKey];
 
-/** One changed preference. The two keys Rust owns in settings.json — `windows`
- *  and `recentFolders` — are absent from `WritableKey` because no window writes
+/** One changed preference. The three keys Rust owns in settings.json —
+ *  `windows`, `recentFolders` and `menuLanguage` — are absent from `WritableKey` because no window writes
  *  them; the six that follow live in localStorage rather than the store.
  *
  *  **The colour choice travels as two keys**, one per axis, because the reader

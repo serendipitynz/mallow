@@ -1,7 +1,7 @@
 //! The app-wide relay for a changed preference, and the authority that puts the
 //! changes in order.
 //!
-//! It owns no setting *value* — `recent.rs` and `session.rs` are what own keys in
+//! It owns no setting *value* — `recent.rs`, `session.rs` and `menu.rs` are what own keys in
 //! settings.json. What it owns is the **order**: one high-water mark for the
 //! whole process, which every change is given a place above.
 //!

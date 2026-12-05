@@ -61,6 +61,7 @@ import {
   reportHistoryMoves,
   reportMarkdownPreview,
   reportPdfExportAvailable,
+  reportUiLanguage,
   reportWindowContent,
   showErrorDialog,
   showInfoDialog,
@@ -105,7 +106,7 @@ const LAUNCH_CHECK_DELAY_MS = 2_000;
 
 export default function App() {
   const t = useT();
-  const { applyLang } = useI18n();
+  const { lang, applyLang } = useI18n();
   const tree = useFileTree();
   const [selected, setSelected] = useState<FileEntry | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -1132,6 +1133,13 @@ export default function App() {
       console.error('Failed to report where the history can move', e),
     );
   }, [canGoBack, canGoForward]);
+
+  // The menu is labelled in the language the UI resolved — a stored choice or
+  // the OS-locale fallback — which only this side knows. Every window reports,
+  // at mount and on each change, so the menu needs no ordering of its own.
+  useEffect(() => {
+    void reportUiLanguage(lang).catch((e) => console.error('Failed to report the UI language', e));
+  }, [lang]);
 
   // ---- Explorer resize ------------------------------------------------------
   const commitExplorerWidth = useCallback((width: number) => {

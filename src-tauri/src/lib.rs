@@ -5,6 +5,7 @@ mod commands;
 mod editors;
 mod handover;
 mod menu;
+mod menu_text;
 mod modifier;
 mod open_recent;
 mod path_command;
@@ -53,6 +54,7 @@ macro_rules! app_handler {
             menu::report_pdf_export_available,
             menu::report_find_available,
             menu::report_history_moves,
+            menu::report_ui_language,
             handover::take_handover,
             handover::inspect_dropped,
             path_command::install_path_command,
