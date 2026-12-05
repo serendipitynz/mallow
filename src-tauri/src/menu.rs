@@ -525,7 +525,9 @@ pub fn report_find_available(available: bool, window: Window) -> Result<(), Stri
 /// locale label the menu in the same language.
 ///
 /// **Only the text changes** — no item is rebuilt, so ids, accelerators, enabled
-/// state and the Open Recent entries stay as they are.
+/// state and the Open Recent entries stay as they are. Linux is the exception for
+/// the submenu titles alone (`rebuild_submenu_titles`), and even there what is
+/// rebuilt is GTK's widgets, from items that keep all of those.
 ///
 /// **Answers `Ok` and writes nothing where there is no menu**: an unattended
 /// build builds none, and a measurement run must leave settings.json as it found
@@ -548,6 +550,10 @@ pub fn report_ui_language(language: String, window: Window) -> Result<(), String
         *current = language;
     }
     relabel(&state, language);
+    #[cfg(target_os = "linux")]
+    if let Err(e) = rebuild_submenu_titles(app) {
+        eprintln!("mallow: the menu bar's titles could not be rebuilt ({e})");
+    }
     app.store(SETTINGS_STORE)
         .map_err(|e| e.to_string())?
         .set(MENU_LANGUAGE_KEY, language.code());
@@ -574,6 +580,32 @@ fn relabel(state: &MenuState, language: MenuLanguage) {
             eprintln!("mallow: a menu label could not be set (NoRecentFolders: {e})");
         }
     }
+}
+
+/// Put GTK's widgets for every top-level submenu back from what muda holds, which
+/// after `relabel` is the new text.
+///
+/// **A submenu's title on GTK is a label packed inside a box** (muda-0.20.0
+/// `src/platform_impl/gtk/mod.rs`, `create_gtk_submenu`), and
+/// `gtk_menu_item_set_label` only reaches a label that is the item's own child,
+/// so `set_text` records the new title and leaves the one on screen — measured on
+/// Ubuntu 24.04, where a language change reached the menu bar only on a relaunch.
+/// Taking each submenu out of the bar and putting it back at its place builds its
+/// widgets again in every window, Open Recent's title inside File included. The
+/// items themselves are muda's and are untouched, so ids, accelerators and enabled
+/// state come back as they were.
+#[cfg(target_os = "linux")]
+fn rebuild_submenu_titles(app: &AppHandle) -> tauri::Result<()> {
+    let Some(menu) = app.menu() else {
+        return Ok(());
+    };
+    for (position, item) in menu.items()?.into_iter().enumerate() {
+        if let Some(submenu) = item.as_submenu() {
+            menu.remove_at(position)?;
+            menu.insert(submenu, position)?;
+        }
+    }
+    Ok(())
 }
 
 /// The language a stored `menuLanguage` names, or English where there is none

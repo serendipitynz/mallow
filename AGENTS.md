@@ -314,6 +314,11 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   `App`), and the menu sets each item's text — predefined items included, since
   muda's own text for them is English on every platform — without rebuilding
   anything, so ids, accelerators, enabled state and Open Recent are untouched.
+  **Linux is the exception for the submenu titles**: GTK draws one from a label
+  packed inside a box, which `set_text` does not reach (measured on Ubuntu 24.04:
+  the bar followed a change only on a relaunch), so there each top-level submenu
+  is taken out of the bar and put back, which builds GTK's widgets again from
+  the items muda keeps (`rebuild_submenu_titles`).
   The language lives in localStorage, which Rust cannot read, and the menu is
   built before any window exists, so what a window reported last is kept as
   `menuLanguage` in settings.json (a key Rust owns, a record rather than a

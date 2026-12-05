@@ -283,7 +283,11 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   報告し（`App` の `lang` に掛けた effect から `report_ui_language`）、メニューは
   何も作り直さずに各項目のテキストだけを差し替える。muda が定義済み項目に付ける文言は
   どのプラットフォームでも英語なので、定義済み項目も対象に含む。id・アクセラレータ・
-  有効/無効・Open Recent はそのまま残る。言語は Rust から読めない localStorage にあり、
+  有効/無効・Open Recent はそのまま残る。**Linux のサブメニュー見出しだけは例外**で、GTK は
+  見出しを Box の中のラベルで描くため `set_text` が画面に届かない（Ubuntu 24.04 で計測。
+  再起動するまでメニューバーが変わらなかった）。そこで各トップレベルのサブメニューを
+  メニューバーから外して同じ位置に戻し、muda が保持する項目から GTK のウィジェットを
+  組み直す（`rebuild_submenu_titles`）。言語は Rust から読めない localStorage にあり、
   メニューはどのウィンドウよりも先に組まれるので、最後に報告された言語を settings.json の
   `menuLanguage`（Rust が持つキーで、設定ではなく記録）に残し、次回起動はその言語で組む。
   記録がなければ英語で組み、最初のウィンドウの報告で貼り替える。AppKit が自分で足す項目
