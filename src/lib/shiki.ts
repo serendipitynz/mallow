@@ -92,12 +92,15 @@ export function curatedLanguageIds(
 
 const CURATED_IDS = curatedLanguageIds(LANGS, bundledLanguagesInfo);
 
-// Up to three spaces, then any blockquote and list markers, then the fence. The
+// Any indentation, then any blockquote and list markers, then the fence. The
 // language is the info string's first word, which is what markdown-it hands the
-// highlighter. A fence inside another fence is read too, which loads a grammar
-// the outer block may not need but the markdown source view does: the markdown
-// grammar highlights the blocks it embeds.
-const FENCE = /^ {0,3}(?:(?:>|[-*+][ \t]|\d{1,9}[.)][ \t])[ \t]*)*(?:`{3,}[ \t]*([^\s`]+)|~{3,}[ \t]*([^\s~]\S*))/gm;
+// highlighter. Indentation is not limited to the three spaces a top-level fence
+// allows because a fence continuing a list item sits deeper, and telling the two
+// apart needs the list structure; reading a line inside an indented code block
+// as a fence costs one extra grammar, while missing a fence shows it uncoloured.
+// A fence inside another fence is read too, which the markdown source view
+// needs: the markdown grammar highlights the blocks it embeds.
+const FENCE = /^[ \t]*(?:(?:>|[-*+][ \t]|\d{1,9}[.)][ \t])[ \t]*)*(?:`{3,}[ \t]*([^\s`]+)|~{3,}[ \t]*([^\s~]\S*))/gm;
 
 /** The languages the fenced code blocks of a markdown text name, each once. */
 export function fenceLanguages(markdown: string): string[] {

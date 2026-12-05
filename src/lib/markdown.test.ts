@@ -58,6 +58,11 @@ describe('renderMarkdown — normal rendering still works', () => {
     expect(html).toContain('language-rust');
   });
 
+  it('highlights a fence continuing a list item before any document loaded its grammar', async () => {
+    const { html } = await renderMarkdown('1. Build it\n\n    ```swift\n    let a = 1\n    ```\n');
+    expect(html).toContain('language-swift');
+  });
+
   it('highlights a fence named by an alias of a curated language', async () => {
     const { html } = await renderMarkdown('```sh\nls -la\n```\n');
     expect(html).toContain('language-sh');

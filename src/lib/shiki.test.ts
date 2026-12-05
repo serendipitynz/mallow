@@ -25,8 +25,12 @@ describe('fenceLanguages', () => {
     expect(fenceLanguages('   ```c\nx\n   ```\n\n>```lua\n>x\n>```\n\n10. ```java\n')).toEqual(['c', 'lua', 'java']);
   });
 
-  it('skips a fence with no language and a line indented as code', () => {
-    expect(fenceLanguages('```\nplain\n```\n\n    ```ruby\n')).toEqual([]);
+  it('skips a fence with no language, and backticks inside a line', () => {
+    expect(fenceLanguages('```\nplain\n```\n\nWrite ```py inline.\n')).toEqual([]);
+  });
+
+  it('reads a fence continuing a list item, indented past three spaces', () => {
+    expect(fenceLanguages('1. Build it\n\n    ```rust\n    fn main() {}\n    ```\n')).toEqual(['rust']);
   });
 
   it('keeps a backtick out of a backtick fence’s language, as CommonMark does', () => {
