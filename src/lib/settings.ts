@@ -1,6 +1,7 @@
 /** Persistent app settings via the Tauri store plugin (settings.json in the app
  *  config dir). Theme is intentionally kept in localStorage (read before paint). */
 import { load, type Store } from '@tauri-apps/plugin-store';
+import type { Lang } from './i18n';
 import { commitSetting, type SettingChange } from './settings-sync';
 import type { TreeSort } from './tree-arrange';
 
@@ -17,6 +18,11 @@ export interface Settings {
    *  are what write and read it, so that a recording is one step. Declared here
    *  because this is the shape of the same file. */
   recentFolders?: string[];
+  /** The language the native menu was last labelled in, which the next launch
+   *  builds it in. **Rust owns this key** — `report_ui_language` in
+   *  `src-tauri/src/menu.rs` writes it from what a window reports. It records the
+   *  UI language rather than holding it: that is `lib/i18n`'s, in localStorage. */
+  menuLanguage?: Lang;
   explorerWidth?: number;
   explorerSide?: 'left' | 'right';
   /** Whether the explorer is on screen. Absent means shown. Its own key rather
@@ -55,10 +61,10 @@ export async function loadSettings(): Promise<Settings> {
   return Object.fromEntries(entries) as Settings;
 }
 
-/** The keys a window writes. The two Rust owns are excluded rather than listed
+/** The keys a window writes. The three Rust owns are excluded rather than listed
  *  again: nothing in the frontend writes them, so there is also nothing to
  *  propagate for them. */
-export type WritableKey = Exclude<keyof Settings, 'windows' | 'recentFolders'>;
+export type WritableKey = Exclude<keyof Settings, 'windows' | 'recentFolders' | 'menuLanguage'>;
 
 /** Persist a preference **and tell the other windows**, which is one call rather
  *  than two because they are one event: a preference saved without being

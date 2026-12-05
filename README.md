@@ -248,6 +248,9 @@ can be read side by side. Every window has its own file tree, its own live
 reload and its own document; preferences such as the theme are app-wide and
 change in every open window at once.
 
+The menu bar is labelled in the language chosen under Settings → Language; the
+names below are the English ones.
+
 | Action | Shortcut |
 |---|---|
 | New Window | `Cmd/Ctrl+N` |

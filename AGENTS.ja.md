@@ -279,6 +279,24 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   `report_find_available`）で、
   メニューはそうではない。
   3 環境で何がどう違い、なぜそうなのかは下の gotcha にある。
+  **項目名は UI の言語に従う**（TASK-75）。各ウィンドウが UI の解決した言語を
+  報告し（`App` の `lang` に掛けた effect から `report_ui_language`）、メニューは
+  何も作り直さずに各項目のテキストだけを差し替える。muda が定義済み項目に付ける文言は
+  どのプラットフォームでも英語なので、定義済み項目も対象に含む。id・アクセラレータ・
+  有効/無効・Open Recent はそのまま残る。**Linux のサブメニュー見出しだけは例外**で、GTK は
+  見出しを Box の中のラベルで描くため `set_text` が画面に届かない（Ubuntu 24.04 で計測。
+  再起動するまでメニューバーが変わらなかった）。そこで各トップレベルのサブメニューを
+  メニューバーから外して同じ位置に戻し、muda が保持する項目から GTK のウィジェットを
+  組み直す（`rebuild_submenu_titles`）。言語は Rust から読めない localStorage にあり、
+  メニューはどのウィンドウよりも先に組まれるので、最後に報告された言語を settings.json の
+  `menuLanguage`（Rust が持つキーで、設定ではなく記録）に残し、次回起動はその言語で組む。
+  記録がなければ英語で組み、最初のウィンドウの報告で貼り替える。AppKit が自分で足す項目
+  （Close All・AutoFill・Enter Full Screen・ウィンドウメニューの項目）はシステムのもので、
+  システムの言語に従う。
+- `menu_text.rs` — メニューの全ラベルの UI 言語ごとの文言。macOS の言い回しと
+  Windows・Linux の言い回しを分ける。ラベルはどの環境でも muda の形式どおりニーモニック
+  記法で書く。英語は muda の印を残すので英語のメニューは以前と同じに見え、日本語は
+  英語にニーモニックがある項目にだけ Windows・Linux で `(&X)` を付け、macOS では付けない。
 - `session.rs` — restored session。settings.json の `windows` キーで、quit 時に
   開いていたウィンドウ 1 つにつき 1 エントリ（`{ label, folder, files, active }`）を
   **最後にフォーカスされたものが末尾**の順で持つ。`report_window_content` が
@@ -295,7 +313,7 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   アプリ全体の順序における位置を与え、store が持つ設定なら settings.json へ書き、
   全ウィンドウへ中継する。加えて `settings_read_stamp`（ウィンドウ自身の設定読み出しを
   比較する相手となる位置）。**設定値は持たない** — settings.json のキーを所有するのは
-  `recent.rs` と `session.rs` — が、**順序は所有する**。`SettingsOrder` はプロセス全体で
+  `recent.rs`・`session.rs`・`menu.rs` — が、**順序は所有する**。`SettingsOrder` はプロセス全体で
   1 つ持つ high-water mark で、`effective_at` はそれ以下で届いた stamp を拒否せず
   先へ押し上げる。**キーごとではなく 1 つ**なのは、設定の読み出しはファイル全体を
   返すので、それについて正しいことを言える stamp は全キーの上にある 1 つだけだから —
@@ -1908,8 +1926,10 @@ Comments と Functions の規約は機械的に検査されない。コメント
 - バックエンド: `src-tauri/` 内で `cargo fmt --check`・`cargo check`・`cargo test`。
   `commands` モジュールにユニットテストがある（`tempfile` 依存を避けた
   自己クリーンアップ式の temp-dir ヘルパー）。`watch` の registry、`window` の
-  ラベル採番・initial location の受け渡し、`menu` の id → 動作の対応と
-  最近のフォルダの表示文字列（ホームの短縮と、Win32 が食べてしまう `&`）、
+  ラベル採番・initial location の受け渡し、`menu` の id → 動作の対応・
+  最近のフォルダの表示文字列（ホームの短縮と、Win32 が食べてしまう `&`）・
+  保存された `menuLanguage` から決まる起動時の言語、`menu_text` のラベル表
+  （両方の言い回しで全ラベルがそれぞれの言語になっていること、ニーモニックの規則）、
   `recent` の除去規則、`open_recent` の 4 つの答え（既にそのフォルダを表示している
   ウィンドウがあっても replace 分岐は逸れないこと、利用者の下で一覧が空にされた場合と
   フォルダが削除された場合を言い分けることを含む）、`session` のライブ集合まわり（報告・
@@ -2243,9 +2263,6 @@ markdown パイプラインを通さない。**したがって `releaseBody` を
   保持されず（TASK-44）、XML ツリーも同じ状態にある。戻った先は既定の展開で組まれたツリーの
   スクロール比率なので、読み手が開いた枝の中の位置は戻らない。
 - 数式 (KaTeX) は意図的に未実装。
-- **ネイティブメニューの項目名は、アプリの UI 言語に関わらず全プラットフォームで英語。**
-  アプリ自身の UI は `ja` / `en` を持っており、未翻訳なのは `menu.rs` の項目テキストだけ。
-  README は「意図的な状態」として書いており、欠陥としては書いていない。
 - **アプリ内の「最近開いたフォルダ」一覧だけが他のウィンドウに追従せず、ウィンドウが
   見せるものの中でこれだけが例外になっている。** `recentFolders` は `WritableKey` の外に
   あるので `settings:change` はこのキーを運ばない — 伝播の中の例外ではなく、伝播を
