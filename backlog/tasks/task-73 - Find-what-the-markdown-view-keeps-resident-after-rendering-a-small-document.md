@@ -1,10 +1,10 @@
 ---
 id: TASK-73
 title: Find what the markdown view keeps resident after rendering a small document
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-23T06:07:00Z'
-updated_date: '2026-12-05T22:02:34Z'
+updated_date: '2026-12-05T23:25:11Z'
 labels:
   - research
 dependencies: []
