@@ -9,6 +9,7 @@ import { walkDeckCss } from './deck-css';
 import type { RefResolver } from './html-doc';
 import { KINARI } from './kinari';
 import { createMarkdownIt, getMarkdownConfigVersion, localImageSrc, resetHeadingState } from './markdown';
+import { fenceLanguages, highlighterFor } from './shiki';
 import { SLIDE_MEDIA_KIND_ATTR, SLIDE_MEDIA_SRC_ATTR, slideMediaLink } from './slide-media';
 import { type DeckTheme, type DeckThemes, MALLOW_THEME, NO_DECK_THEMES } from './slide-themes';
 
@@ -356,6 +357,7 @@ function usableSet(set: DeckThemes | undefined): DeckThemes {
  *  themes carry that size (decision-19 §6). */
 export async function renderDeck(source: string, options: DeckOptions = {}): Promise<DeckResult> {
   const themes = usableSet(options.themes);
+  await highlighterFor(fenceLanguages(source));
   let rendered = renderWith(await getRenderer(themes, null), source, options);
   const asked = rendered.record.size;
   const drawn = heldThemes(themes).find((theme) => theme.name === rendered.theme);

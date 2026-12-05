@@ -10,11 +10,17 @@ import anchor from 'markdown-it-anchor';
 import { full as emoji } from 'markdown-it-emoji';
 import builtinEmojiDefs from 'markdown-it-emoji/lib/data/full.mjs';
 import githubAlerts from 'markdown-it-github-alerts';
-import type { BundledLanguage } from 'shiki';
 import { extractFrontMatter, renderFrontMatterTable } from './frontmatter';
 import type { Heading } from './heading';
 import { type RefResolver, rewriteRef } from './html-doc';
-import { getHighlighter, SHIKI_THEMES, stripPreBackground } from './shiki';
+import {
+  fenceLanguages,
+  getHighlighter,
+  highlighterFor,
+  loadedLanguageOr,
+  SHIKI_THEMES,
+  stripPreBackground,
+} from './shiki';
 
 export interface RenderResult {
   html: string;
@@ -416,15 +422,12 @@ export async function createMarkdownIt(options: { localImageRule: boolean }): Pr
   const linkifyMatch = md.linkify.match.bind(md.linkify);
   md.linkify.match = (text) => linkifyMatch(text)?.filter((link) => !isBareFileNameLink(link)) ?? null;
 
-  md.use(
-    fromHighlighter(highlighter, {
-      themes: SHIKI_THEMES,
-      transformers: [stripPreBackground],
-      // `text` is a Shiki special language (no grammar needed); it isn't in
-      // the BundledLanguage union, so assert it for the type checker.
-      fallbackLanguage: 'text' as unknown as BundledLanguage,
-    }),
-  );
+  md.use(fromHighlighter(highlighter, { themes: SHIKI_THEMES, transformers: [stripPreBackground] }));
+  // The plugin's own `fallbackLanguage` tests against the grammars loaded when it
+  // was installed, and grammars now arrive per document (`highlighterFor`), so
+  // the fallback to plain text is decided here at each block instead.
+  const highlight = md.options.highlight;
+  md.options.highlight = (code, lang, attrs) => highlight?.(code, loadedLanguageOr(highlighter, lang), attrs) ?? '';
   // Custom shortcodes are merged on top of the preset table (the plugin's
   // `defs` option replaces it, so the preset defs are re-supplied). An image
   // shortcode's substitution text is the shortcode itself, which is what the
@@ -489,6 +492,7 @@ export interface RenderOptions {
 export async function renderMarkdown(src: string, options: RenderOptions = {}): Promise<RenderResult> {
   const md = await getMd();
   const { data, body } = extractFrontMatter(src);
+  await highlighterFor(fenceLanguages(body));
   resetHeadingState();
   const env: Env = { images: options.images };
   const bodyHtml = md.render(body, env);

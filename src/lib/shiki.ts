@@ -56,11 +56,17 @@ export const LANGS = [
 
 let highlighterPromise: Promise<Highlighter> | null = null;
 
+/**
+ * The highlighter starts with the themes and no grammar: a grammar is loaded
+ * when a document first asks for its language (TASK-73). Loading all of LANGS up
+ * front held about 120 MiB in the WebContent process after the first code block,
+ * whatever the document used, measured with doc-2's procedure.
+ */
 export function getHighlighter(): Promise<Highlighter> {
   if (!highlighterPromise) {
     highlighterPromise = createHighlighter({
       themes: [SHIKI_THEMES.light, SHIKI_THEMES.dark],
-      langs: LANGS,
+      langs: [],
     });
   }
   return highlighterPromise;
