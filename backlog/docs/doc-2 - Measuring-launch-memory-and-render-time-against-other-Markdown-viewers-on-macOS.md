@@ -4,9 +4,9 @@ title: >-
   Measuring launch, memory and render time against other Markdown viewers on
   macOS
 type: guide
-created_date: '2026-11-23 04:27'
+created_date: '2026-11-23T04:27:00Z'
+updated_date: '2026-12-05T22:02:14Z'
 ---
-
 The procedure TASK-70 used, written to be repeated. The numbers it produced are
 in doc-3. Everything here is an outside measurement — the screen and the OS's
 process tables — so it applies to mallow and to every other app alike; no figure
@@ -66,8 +66,14 @@ All in `scripts/bench/`:
   prints the attributed pids.
 - `run.mjs` — `measure` quits the app, resets its saved state, launches it under
   launchwatch, waits until 20 s after the launch and reads the memory; runs are
-  interleaved (run 1 of every app and target, then run 2 …). `summary` prints the
-  median (min–max) per app, target and start.
+  interleaved (run 1 of every app and target, then run 2 …). The WebContent
+  process's footprint is also kept per kind of memory (footprint's categories:
+  `WebKit malloc`, which holds the JavaScript heap, `JS VM Gigacage`, where
+  WebAssembly memory lives, `JS JIT generated code` …), which is what says what
+  holds a difference. `--app-path mallow=<path>` measures a build where it was
+  built rather than the copy in `/Applications`; mallow is single-instance
+  across copies, so neither may be running. `summary` prints the median
+  (min–max) per app, target and start.
 
 ## Preparation
 
