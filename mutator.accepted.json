@@ -55,6 +55,10 @@
     "reason": "Equivalent: neverComposesBackward only lets a character skip the pair test, so narrowing its ranges sends characters that never compose through the pair test, which folds them the same way. Only the speed changes.",
     "where": "src/lib/find.ts:54:5 codePoint < 0x80 || (codePoint >= 0x3041 && codePoint <= 0x… -> ((codePoint < 0x80 || (codePoint >= 0x3041 && codePoint <= …"
   },
+  "dpmizeol1i": {
+    "reason": "aliases ?? [] — a language with no aliases contributes only its id either way; a non-empty fallback names a language no fence spells",
+    "where": "src/lib/shiki.ts:83:57 [] -> [\"Stryker was here!\"]"
+  },
   "flhuy9uhn3": {
     "reason": "Equivalent: at i >= n, text[i] is undefined and never equals the delimiter, so the i < n guard changes nothing.",
     "where": "src/lib/delimited.ts:158:9 i < n -> i <= n"
