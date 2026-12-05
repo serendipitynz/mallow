@@ -9,6 +9,7 @@ import {
   save as saveDialog,
 } from '@tauri-apps/plugin-dialog';
 import type { Handed } from './handover';
+import type { Lang } from './i18n';
 import type { PathCommandOutcome } from './path-command';
 import type { PdfPaper } from './pdf-target';
 import { type ReadResult, toReadError } from './read-error';
@@ -103,6 +104,12 @@ export function reportFindAvailable(available: boolean): Promise<void> {
  *  View menu's two entries — per window, as the preview gate is. */
 export function reportHistoryMoves(back: boolean, forward: boolean): Promise<void> {
   return invoke<void>('report_history_moves', { back, forward });
+}
+
+/** The language this window's UI is showing, which the native menu is labelled
+ *  in and the next launch builds it in (`menu.rs`'s `report_ui_language`). */
+export function reportUiLanguage(language: Lang): Promise<void> {
+  return invoke<void>('report_ui_language', { language });
 }
 
 /** Prompt the user to pick a folder; returns its path or null if cancelled. */
