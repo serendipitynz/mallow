@@ -200,6 +200,9 @@ func watch(_ args: [String]) async {
   let route = option("--route", in: args) ?? "open"
   open.arguments = ["-a", app] + (file.map { route == "args" ? ["--args", $0] : [$0] } ?? [])
   let launchedAt = hostSeconds()
+  // The same moment on the wall clock, which is what lets a time an app records
+  // about itself be placed on this run's timeline.
+  let launchedAtEpochMs = (Date().timeIntervalSince1970 * 1000).rounded()
   do {
     try open.run()
   } catch {
@@ -279,6 +282,7 @@ func watch(_ args: [String]) async {
     "pid": pid,
     "route": route,
     "firstPaintMs": first,
+    "launchedAtEpochMs": launchedAtEpochMs,
     "completeMs": complete,
     // A change in the last second means the window was still moving when the
     // run ended, so completeMs is a floor rather than a measurement.

@@ -3,7 +3,7 @@
 //
 //   node scripts/bench/run.mjs measure --apps mallow,marky --targets small,large
 //        [--runs 5] [--cold] [--route open|args] [--settle 20] [--out <file.jsonl>]
-//        [--app-path mallow=<path/to/mallow.app>]
+//        [--app-path mallow=<path/to/mallow.app>] [--frames-dir <dir>]
 //   node scripts/bench/run.mjs summary <file.jsonl>...
 //   node scripts/bench/run.mjs restore-mallow
 //
@@ -193,6 +193,9 @@ async function measure(args) {
   // replacing the copy in /Applications, which is the reader's own install.
   // mallow is single-instance across copies, so none may be running.
   const appPathOverride = flag(args, '--app-path', null);
+  // launchwatch's own option, given a folder per run; it costs an image per
+  // changed frame, so a run with it is for seeing what changed, not for timing.
+  const framesDir = flag(args, '--frames-dir', null);
   if (appPathOverride) {
     const [name, path] = appPathOverride.split(/=(.*)/s);
     if (!APPS[name] || !path) {
@@ -267,6 +270,7 @@ async function measure(args) {
               '12',
               '--png',
               png,
+              ...(framesDir ? ['--frames-dir', runFramesDir(framesDir, `${session}-${app}-${target}-${run}`)] : []),
             ],
             { encoding: 'utf8' },
           );
@@ -300,6 +304,12 @@ async function measure(args) {
       }
     }
   }
+}
+
+function runFramesDir(root, name) {
+  const dir = resolve(root, name);
+  mkdirSync(dir, { recursive: true });
+  return dir;
 }
 
 function median(values) {
