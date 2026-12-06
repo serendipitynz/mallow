@@ -7,6 +7,7 @@ import {
   type Highlighter,
   type ShikiTransformer,
 } from 'shiki';
+import { tokenizingOnce } from './shiki-one-pass';
 
 /** Dual theme. Light is inlined; dark is emitted as
  *  `--shiki-dark` custom properties and swapped in by SCSS under dark mode. */
@@ -67,7 +68,7 @@ export function getHighlighter(): Promise<Highlighter> {
     highlighterPromise = createHighlighter({
       themes: [SHIKI_THEMES.light, SHIKI_THEMES.dark],
       langs: [],
-    });
+    }).then(tokenizingOnce);
   }
   return highlighterPromise;
 }
