@@ -1,10 +1,10 @@
 ---
 id: TASK-78
 title: Highlight the code blocks off screen after the article is shown
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-06T00:41:38Z'
-updated_date: '2026-12-06T01:31:11Z'
+updated_date: '2026-12-06T02:43:41Z'
 labels:
   - feature
 dependencies: []
@@ -31,7 +31,7 @@ TASK-74 also measured that the two themes tokenize every block twice; that is it
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A markdown document's code blocks outside the first screen are highlighted after the article is first shown, and every block ends highlighted
-- [ ] #2 Find, Print…, Export as PDF… and the unattended export behave as before: no unhighlighted block reaches the paper, and find keeps working across a block being highlighted
+- [x] #2 Find, Print…, Export as PDF… and the unattended export behave as before: no unhighlighted block reaches the paper, and find keeps working across a block being highlighted
 - [x] #3 The change is measured with doc-2's procedure, five runs, against TASK-74's after numbers (complete: Medium 1,710 ms, Large 3,752 ms)
 <!-- AC:END -->
 
@@ -93,4 +93,6 @@ unattended のビルドで 40 ブロックの文書と Large (614 ページ) を
 ## 確認
 
 `pnpm lint`・`pnpm build`・`pnpm test` (830 件) が通った。`pnpm mutation --since main` で追加した行の変異はすべて検出された (残りは変更前からある front-matter と `headingSink` の行)。`lib/deferred-highlight` は DOM 依存なので mutator の対象から外した。Rust は変更していない。
+
+AC #2: 実アプリでの検索 (ハイライト中も一致が保たれること)、Print…、Export as PDF… はユーザーが手で確認した (2026-12-06)。
 <!-- SECTION:NOTES:END -->
