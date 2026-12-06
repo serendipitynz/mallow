@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { frameCodeBlock, renderMarkdown, setCustomEmoji } from './markdown';
+import { frameCodeBlock, PENDING_CODE_BLOCK, type RenderResult, renderMarkdown, setCustomEmoji } from './markdown';
 
 // Headroom for the first render, which boots the Shiki highlighter (WASM +
 // grammars) and can exceed the 5s default on a cold or slow machine. Set for
@@ -258,6 +258,71 @@ describe('renderMarkdown — the frame and copy button of a code block (TASK-74)
     expect(frameCodeBlock('<pre class="mermaid">x</pre>\n')).toBe('<pre class="mermaid">x</pre>\n');
     expect(frameCodeBlock('<pre><code>x</code></pre>\n')).toBe('<pre><code>x</code></pre>\n');
     expect(frameCodeBlock('')).toBe('');
+  });
+});
+
+const PENDING_BLOCK =
+  /<pre class="shiki shiki-pending" tabindex="0"(?: data-lang="([^"]*)")?(?: data-attrs="([^"]*)")?><code>([\s\S]*?)<\/code><\/pre>/g;
+
+const ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&amp;': '&' };
+
+function unescapeHtml(s: string): string {
+  return s.replace(/&(?:lt|gt|quot|amp);/g, (entity) => ENTITIES[entity]);
+}
+
+/** What `lib/deferred-highlight` does to every pending block, done on the HTML:
+ *  the block's text, language and info string handed to `highlightCode`. */
+function highlightPending({ html, highlightCode }: RenderResult): string {
+  return html.replace(PENDING_BLOCK, (_, lang = '', attrs = '', code) =>
+    highlightCode(unescapeHtml(code), unescapeHtml(lang), unescapeHtml(attrs)),
+  );
+}
+
+describe('renderMarkdown — code blocks left for highlighting after the article is shown (TASK-78)', () => {
+  it('leaves a block as its plain text, in its frame with its copy button', async () => {
+    const { html } = await renderMarkdown('```js\nconst a = 1 < 2;\n```\n', { deferHighlight: true });
+    expect(html).toMatch(
+      /^<div class="code-block"><pre class="shiki shiki-pending" tabindex="0" data-lang="js"><code>const a = 1 &lt; 2;<\/code><\/pre><button type="button" class="code-block__copy"/,
+    );
+  });
+
+  it('keeps the rest of the info string, and leaves a block without a language unnamed', async () => {
+    const { html } = await renderMarkdown('```ts title="a&b"\nx\n```\n\n```\ny\n```\n', { deferHighlight: true });
+    expect(html).toContain('data-lang="ts" data-attrs="title=&quot;a&amp;b&quot;"><code>x</code>');
+    expect(html).toContain('tabindex="0"><code>y</code>');
+  });
+
+  it('still rewrites a mermaid fence for the diagram renderer', async () => {
+    const { html } = await renderMarkdown('```mermaid\ngraph TD;A-->B;\n```\n', { deferHighlight: true });
+    expect(html).toContain('<pre class="mermaid">');
+    expect(html).not.toContain(PENDING_CODE_BLOCK);
+  });
+
+  // The equivalence the deferral rests on: a block highlighted after the article
+  // is shown is the block the render would have written, so nothing about it —
+  // its height included — depends on when it was highlighted.
+  it('highlights a pending block into what the render writes without deferring', async () => {
+    const source = [
+      '```js\nconst a = "<b>" && 1;\n```',
+      '```rust\nfn main() {}\n\n\n```',
+      '```haskell\nmain = pure ()\n```',
+      '```\nno language\n```',
+      '```ts {1,3} title="x"\nlet x = 1;\n```',
+      '```js\n```',
+      '- item\n\n  ```sh\n  ls -la\n  ```',
+      '> ```json\n> {"a": 1}\n> ```',
+      // Unclosed at the end of the file, so its text has no ending newline to drop.
+      '```js\nlast()',
+    ].join('\n\n');
+    const eager = await renderMarkdown(source);
+    const deferred = await renderMarkdown(source, { deferHighlight: true });
+    expect(deferred.html).not.toBe(eager.html);
+    expect(highlightPending(deferred)).toBe(eager.html);
+  });
+
+  it('highlights without deferring unless asked to', async () => {
+    const { html } = await renderMarkdown('```js\nx\n```\n');
+    expect(html).not.toContain(PENDING_CODE_BLOCK);
   });
 });
 

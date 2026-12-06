@@ -47,3 +47,25 @@ export function onMarkdownPreviewChange(listener: Listener): () => void {
     listeners.delete(listener);
   };
 }
+
+let paperPreparation: (() => void) | null = null;
+
+/** Register what the preview has to finish before it is printed, and answer the
+ *  release, which clears only its own — `setFindTarget`'s rule.
+ *
+ *  **Called synchronously before the print is asked for**, because a print event
+ *  cannot be relied on: macOS's route builds an `NSPrintOperation` and fires
+ *  none. What it finishes today is the code blocks still waiting for their
+ *  highlighting (TASK-78). */
+export function setPreviewPaperPreparation(prepare: () => void): () => void {
+  paperPreparation = prepare;
+  return () => {
+    if (paperPreparation === prepare) {
+      paperPreparation = null;
+    }
+  };
+}
+
+export function preparePreviewForPaper(): void {
+  paperPreparation?.();
+}

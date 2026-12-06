@@ -6,12 +6,13 @@ import { useLeaveReport, useRememberedScroll, type ViewMemory } from '../hooks/u
 import { UNATTENDED } from '../lib/build-flags';
 import { onMacPlatform } from '../lib/chord';
 import { copyCodeBlock } from '../lib/codeblock';
+import { type DeferredHighlight, highlightDeferred } from '../lib/deferred-highlight';
 import { setFindTarget } from '../lib/find-target';
 import { useT } from '../lib/i18n';
 import { isDeck } from '../lib/is-deck';
 import { watchLinks } from '../lib/link-status-dom';
 import { getMarkdownConfigVersion, type RenderResult, renderMarkdown, subscribeMarkdownConfig } from '../lib/markdown';
-import { setMarkdownPreviewActive } from '../lib/markdown-preview';
+import { setMarkdownPreviewActive, setPreviewPaperPreparation } from '../lib/markdown-preview';
 import { renderMermaid } from '../lib/mermaid';
 import { onOutlineOpenChange, readOutlineOpen, writeOutlineOpen } from '../lib/outline-pref';
 import { dirname } from '../lib/path';
@@ -62,7 +63,8 @@ export function MarkdownView({ source, path, memory }: { source: string; path: s
   const pendingRestore = useRef<ScrollAnchor>(null);
   const resultRef = useRef<RenderResult | null>(null);
   resultRef.current = result;
-  useRememberedScroll(scrollRef, memory.remembered?.anchor ?? null);
+  const reapplyRememberedScroll = useRememberedScroll(scrollRef, memory.remembered?.anchor ?? null);
+  const highlighting = useRef<DeferredHighlight | null>(null);
   // In source mode the headings are not in the DOM, so the ratio is all there is.
   useLeaveReport(memory, scrollRef, (scroller) => ({
     mode: shownMode,
@@ -85,7 +87,7 @@ export function MarkdownView({ source, path, memory }: { source: string; path: s
       ? captureScrollAnchor(scrollRef.current, resultRef.current.headings)
       : null;
     setRenderError(null);
-    renderMarkdown(source, { images: { dir: dirname(path), toAssetUrl: convertFileSrc } })
+    renderMarkdown(source, { images: { dir: dirname(path), toAssetUrl: convertFileSrc }, deferHighlight: true })
       .then((r) => {
         if (!cancelled) {
           setResult(r);
@@ -100,6 +102,32 @@ export function MarkdownView({ source, path, memory }: { source: string; path: s
       cancelled = true;
     };
   }, [source, path, configVersion]);
+
+  /* The code blocks are highlighted after the article's HTML is written
+     (TASK-78): the ones on screen here, before the first paint, the rest after
+     it. **Where the reader will be is settled first**, because that decides
+     which blocks are on screen — the remembered position is otherwise put back
+     by an observer that reports after this, and the live-reload one by the
+     effect below. Both are idempotent, so the second application moves nothing,
+     and a block keeps its height when it is highlighted, so neither has to be
+     applied again afterwards. */
+  useLayoutEffect(() => {
+    const article = articleRef.current;
+    const scroller = scrollRef.current;
+    if (shownMode !== 'preview' || !result || !article || !scroller) {
+      return;
+    }
+    reapplyRememberedScroll();
+    restoreScrollAnchor(scroller, pendingRestore.current);
+    const deferred = highlightDeferred(article, scroller, result.highlightCode);
+    highlighting.current = deferred;
+    return () => {
+      deferred.stop();
+      if (highlighting.current === deferred) {
+        highlighting.current = null;
+      }
+    };
+  }, [result, shownMode, reapplyRememberedScroll]);
 
   // After the article mounts (in preview mode), run the imperative enhancements,
   // bind external-link handling, and restore the scroll position. Keyed on `mode`
@@ -119,13 +147,14 @@ export function MarkdownView({ source, path, memory }: { source: string; path: s
 
     /* The unattended export needs to know when this article stops changing, and
        nothing else does — so both the wait and the report are inside the branch
-       an ordinary build drops (`lib/build-flags`). What it waits for is the two
-       things that arrive after the HTML: mermaid replacing its own `<pre>`, and
-       the images loading. A timer instead would sometimes print a diagram's
+       an ordinary build drops (`lib/build-flags`). What it waits for is the
+       things that arrive after the HTML: mermaid replacing its own `<pre>`, the
+       code blocks still waiting for their highlighting, and the images loading. A timer instead would sometimes print a diagram's
        source, which is indistinguishable from TASK-29's bug on the paper. */
     if (UNATTENDED) {
       void (async () => {
         await mermaid;
+        highlighting.current?.flush();
         await Promise.all(
           [...article.querySelectorAll('img')].map((img) =>
             img.complete
@@ -215,9 +244,19 @@ export function MarkdownView({ source, path, memory }: { source: string; path: s
       return;
     }
     setMarkdownPreviewActive(true);
-    const releaseExport = setPdfTarget({ paper: null });
+    // Neither may put a block on the paper before its highlighting (TASK-78).
+    const finishCodeBlocks = () => highlighting.current?.flush();
+    const releasePrint = setPreviewPaperPreparation(finishCodeBlocks);
+    const releaseExport = setPdfTarget({
+      paper: null,
+      prepare: async () => {
+        finishCodeBlocks();
+        return () => {};
+      },
+    });
     return () => {
       setMarkdownPreviewActive(false);
+      releasePrint();
       releaseExport();
     };
   }, [shownMode]);

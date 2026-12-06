@@ -143,7 +143,8 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   presenter), `code-side` (which of Shiki's token sets a slide's code block is
   drawn with: the side of the ground it sits on, read from computed colours —
   decision-19's amendment), `shiki` (highlighter singleton, the grammars
-  loaded per document + `stripPreBackground`), `mermaid` + `mermaid-copy` + `codeblock` (the code-copy button's press; imperative DOM
+  loaded per document + `stripPreBackground`), `mermaid` + `mermaid-copy` + `codeblock` (the code-copy button's press) + `deferred-highlight` (the code blocks
+  highlighted after the article is shown, TASK-78; imperative DOM
   enhancements), `frontmatter`, `config-parse`, `source-cap` (source-view size
   caps), `delimited` (CSV/TSV parser + table caps), `xml-tree` (XML DOM → bounded
   tree model + parse-error text), `html-doc` (HTML markup transform + render
@@ -641,7 +642,7 @@ hold rather than as an exhaustive style guide.
   `lib/i18n`. A new binary format is one entry in `BINARY_MAGICS`. **The UTF-8
   BOM is stripped in `read_file`** — no parser downstream should strip it again.
 - Markdown is rendered **at runtime in the WebView** (not at build time).
-  `renderMarkdown` returns `{ html, headings }`; leading front-matter (YAML `---`
+  `renderMarkdown` returns `{ html, headings, highlightCode }`; leading front-matter (YAML `---`
   / TOML `+++`) is extracted and shown as a key/value table.
 - The markdown HTML is injected via `dangerouslySetInnerHTML`. Imperative
   enhancements (mermaid render, external-link interception, the code-copy
@@ -651,7 +652,23 @@ hold rather than as an exhaustive style guide.
   pass rewrote every block of an article already laid out and painted, and the
   whole article was laid out and painted again — about 400 ms after it first
   appeared on a 1 MiB document. Anything else added to the DOM there pays the
-  same; the click is one listener on the article. Toggling preview↔source remounts the
+  same; the click is one listener on the article. **A code block's highlighting
+  comes after the article is shown** (TASK-78): with `deferHighlight`,
+  `renderMarkdown` leaves each fence as its plain text in a
+  `pre.shiki.shiki-pending`, and `lib/deferred-highlight`, started from a layout
+  effect once the HTML is written, highlights the blocks on screen before the
+  first paint and the rest in short slices after it, nearest the screen first.
+  It is one more enhancement, so one more write the invariant below allows only
+  where the HTML was just written. **A pending block is as tall as its
+  highlighted self** — its text is what Shiki's block shows, one ending newline
+  dropped as `@shikijs/markdown-it` drops it — which the remembered position and
+  the scroll spy rest on: all 378 blocks of doc-3's Large measured equal in
+  WKWebView and in Chromium. **Nothing may put a pending block on paper**:
+  `Print…` runs what the preview registered with `setPreviewPaperPreparation`
+  (no print event can be relied on), `Export as PDF…` the target's `prepare`,
+  and the unattended export flushes before it reports, each finishing the rest
+  synchronously. A deck's code is highlighted as it renders, as before.
+  Toggling preview↔source remounts the
   article, so those enhancements must re-run — **keep `mode` in the deps.** **The
   `{ __html }` object is memoised on `result`, and a literal there is TASK-29's
   bug**: React 19 compares that prop by identity and rewrites `innerHTML` whenever

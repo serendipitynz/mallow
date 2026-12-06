@@ -26,7 +26,20 @@ import {
 export interface RenderResult {
   html: string;
   headings: Heading[];
+  /** What highlights a block the render left pending ({@link PENDING_CODE_BLOCK}),
+   *  with the renderer that wrote it, so the HTML it answers is what the render
+   *  would have written in the block's place. */
+  highlightCode: HighlightCode;
 }
+
+/** A pending block's code (its `<code>`'s text), `data-lang` and `data-attrs`,
+ *  to the HTML of its highlighted `<pre>`. */
+export type HighlightCode = (code: string, lang: string, attrs: string) => string;
+
+/** The class of a code block rendered as plain text, to be highlighted after the
+ *  article is shown (TASK-78). It is a `pre.shiki` too, so it takes the block's
+ *  box, frame and copy button before it is highlighted. */
+export const PENDING_CODE_BLOCK = 'shiki-pending';
 
 /**
  * A user-supplied set of extra `:shortcode:` definitions, already resolved by
@@ -136,6 +149,33 @@ export function frameCodeBlock(html: string): string {
     return html;
   }
   return `<div class="code-block">${html.trimEnd()}${COPY_BUTTON}</div>\n`;
+}
+
+/**
+ * A code block as plain text, for the article to show before its highlighting
+ * (TASK-78). The text is what Shiki's block shows — `@shikijs/markdown-it` drops
+ * one ending newline before highlighting — so the block is as tall before as
+ * after, which the remembered scroll position and the outline's scroll spy rest
+ * on. The language and the rest of the info string are kept as written, for
+ * {@link RenderResult.highlightCode} to hand to the same highlighter later.
+ */
+function pendingCodeBlock(code: string, lang: string, attrs: string, escapeHtml: (s: string) => string): string {
+  const text = code.endsWith('\n') ? code.slice(0, -1) : code;
+  const langAttr = lang ? ` data-lang="${escapeHtml(lang)}"` : '';
+  const attrsAttr = attrs ? ` data-attrs="${escapeHtml(attrs)}"` : '';
+  return `<pre class="shiki ${PENDING_CODE_BLOCK}" tabindex="0"${langAttr}${attrsAttr}><code>${escapeHtml(text)}</code></pre>`;
+}
+
+/** Leave every fence pending ({@link pendingCodeBlock}) in a render whose `env`
+ *  asks for it. Through `env` rather than an option of the instance, because the
+ *  instance is cached across renders. */
+function deferredFences(md: MarkdownIt): void {
+  /* biome-ignore lint/style/noNonNullAssertion: see the same assertion in `mermaidFence`. */
+  const fence = md.renderer.rules.fence!;
+  const pending = (code: string, lang: string, attrs: string) =>
+    pendingCodeBlock(code, lang, attrs, md.utils.escapeHtml);
+  md.renderer.rules.fence = (tokens, idx, options, env, self) =>
+    fence(tokens, idx, env?.deferHighlight ? { ...options, highlight: pending } : options, env, self);
 }
 
 /** Frame every highlighted fence ({@link frameCodeBlock}). */
@@ -310,6 +350,7 @@ function emojiRenderer(md: MarkdownIt): void {
 declare module 'markdown-it' {
   interface Env {
     images?: RefResolver;
+    deferHighlight?: boolean;
   }
 }
 
@@ -489,6 +530,9 @@ export async function createMarkdownIt(options: {
   if (options.localImageRule) {
     md.use(localImages);
   }
+  // Before the mermaid rewrite, so the rewrite wraps it and a mermaid fence never
+  // becomes a pending block.
+  deferredFences(md);
   // Must run after the Shiki plugin so it wraps Shiki's fence rule.
   mermaidFence(md);
   if (options.copyButtons) {
@@ -520,6 +564,10 @@ export interface RenderOptions {
    *  it such a path is left as written; a document-written `asset:` URL is
    *  refused either way. */
   images?: RefResolver;
+  /** Leave the code blocks unhighlighted ({@link PENDING_CODE_BLOCK}), for the
+   *  caller to highlight with {@link RenderResult.highlightCode} once the article
+   *  is shown (TASK-78). */
+  deferHighlight?: boolean;
 }
 
 /** Render markdown source to HTML and extract its heading outline. Leading
@@ -529,8 +577,11 @@ export async function renderMarkdown(src: string, options: RenderOptions = {}): 
   const { data, body } = extractFrontMatter(src);
   await highlighterFor(fenceLanguages(body));
   resetHeadingState();
-  const env: Env = { images: options.images };
+  const env: Env = { images: options.images, deferHighlight: options.deferHighlight };
   const bodyHtml = md.render(body, env);
   const html = data && Object.keys(data).length > 0 ? renderFrontMatterTable(data) + bodyHtml : bodyHtml;
-  return { html, headings: headingSink.slice() };
+  // The newline is the one `pendingCodeBlock` took off, so the plugin's own
+  // trimming takes it off again and highlights exactly the block's text.
+  const highlightCode: HighlightCode = (code, lang, attrs) => md.options.highlight?.(`${code}\n`, lang, attrs) ?? '';
+  return { html, headings: headingSink.slice(), highlightCode };
 }

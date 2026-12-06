@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect, useRef } from 'react';
+import { type RefObject, useCallback, useLayoutEffect, useRef } from 'react';
 import { restoreScrollAnchor, type ScrollAnchor } from '../lib/scroll';
 import type { FileViewState } from '../lib/visit-history';
 
@@ -60,9 +60,15 @@ const READER_MOVES = ['wheel', 'pointerdown', 'touchstart'] as const;
  *  what the live-reload path does: a source view is empty until Shiki resolves
  *  and a diagram is source until mermaid has drawn it, and neither is bound to
  *  land within a frame. Restoring is idempotent at the right position, so a
- *  growth that moves nothing costs nothing. */
-export function useRememberedScroll(scrollRef: RefObject<HTMLElement | null>, anchor: ScrollAnchor): void {
+ *  growth that moves nothing costs nothing.
+ *
+ *  Answers what re-applies it now, while that window lasts: the growth is seen
+ *  by a `ResizeObserver`, which reports after the layout effects of the commit
+ *  that grew the content, and a view that has to know where the reader will be
+ *  before then asks for it (TASK-78). */
+export function useRememberedScroll(scrollRef: RefObject<HTMLElement | null>, anchor: ScrollAnchor): () => void {
   const atMount = useRef(anchor).current;
+  const restoring = useRef(false);
   useLayoutEffect(() => {
     const scroller = scrollRef.current;
     const content = scroller?.firstElementChild;
@@ -70,9 +76,11 @@ export function useRememberedScroll(scrollRef: RefObject<HTMLElement | null>, an
       return;
     }
     restoreScrollAnchor(scroller, atMount);
+    restoring.current = true;
     const observer = new ResizeObserver(() => restoreScrollAnchor(scroller, atMount));
     observer.observe(content);
     const stop = () => {
+      restoring.current = false;
       observer.disconnect();
       window.clearTimeout(timer);
       for (const type of READER_MOVES) {
@@ -86,5 +94,10 @@ export function useRememberedScroll(scrollRef: RefObject<HTMLElement | null>, an
     }
     window.addEventListener('keydown', stop);
     return stop;
+  }, [scrollRef, atMount]);
+  return useCallback(() => {
+    if (restoring.current) {
+      restoreScrollAnchor(scrollRef.current, atMount);
+    }
   }, [scrollRef, atMount]);
 }

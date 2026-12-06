@@ -11,6 +11,7 @@ export default defineConfig({
   // reported as not reached.
   exclude: [
     'src/lib/codeblock.ts',
+    'src/lib/deferred-highlight.ts',
     'src/lib/find-dom.ts',
     'src/lib/i18n.tsx',
     'src/lib/link-status-dom.ts',
