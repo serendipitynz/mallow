@@ -1,10 +1,10 @@
 ---
 id: TASK-79
 title: Tokenize each code block once for both of Shiki's themes
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-06T00:41:51Z'
-updated_date: '2026-12-06T03:38:49Z'
+updated_date: '2026-12-06T04:24:37Z'
 labels:
   - feature
 dependencies: []
