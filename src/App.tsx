@@ -28,7 +28,7 @@ import { droppedToOpen, type Handed, handedAction } from './lib/handover';
 import { createHistoryButtonHandler, createHistoryChordHandler } from './lib/history-nav';
 import { useI18n, useT } from './lib/i18n';
 import { type CustomEmojiSet, setCustomEmoji } from './lib/markdown';
-import { isMarkdownPreviewActive, onMarkdownPreviewChange } from './lib/markdown-preview';
+import { isMarkdownPreviewActive, onMarkdownPreviewChange, preparePreviewForPaper } from './lib/markdown-preview';
 import { createNewWindowChordHandler } from './lib/new-window';
 import { applyOutlineOpen } from './lib/outline-pref';
 import { ancestorDirs, isInside } from './lib/path';
@@ -103,6 +103,13 @@ const EXPLORER_ID = 'explorer';
  *  gated on the restore finishing rather than on a timer alone, so this only has
  *  to keep the request off the first document's render. */
 const LAUNCH_CHECK_DELAY_MS = 2_000;
+
+/** `Print…` from the menu and from the chord: the preview finishes what it shows
+ *  first (`preparePreviewForPaper`), since nothing fires a print event to ask. */
+function printPreview(): void {
+  preparePreviewForPaper();
+  void printWindow().catch((err) => console.error('print failed', err));
+}
 
 export default function App() {
   const t = useT();
@@ -728,7 +735,7 @@ export default function App() {
      drift. */
   useWindowEvent('menu:settings', () => setSettingsOpen(true));
   useWindowEvent('menu:open', () => void openFolder());
-  useWindowEvent('menu:print', () => void printWindow().catch((err) => console.error('print failed', err)));
+  useWindowEvent('menu:print', printPreview);
 
   /** The `mallow` command on macOS (TASK-62). The outcome is spoken here rather
    *  than in Rust because the native menu has no language of its own and this
@@ -943,7 +950,7 @@ export default function App() {
   useEffect(() => {
     const onKey = createPrintChordHandler({
       onMac: onMacPlatform(),
-      print: () => void printWindow().catch((err) => console.error('print failed', err)),
+      print: printPreview,
     });
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

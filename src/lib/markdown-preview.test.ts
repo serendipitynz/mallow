@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { isMarkdownPreviewActive, onMarkdownPreviewChange, setMarkdownPreviewActive } from './markdown-preview';
+import {
+  isMarkdownPreviewActive,
+  onMarkdownPreviewChange,
+  preparePreviewForPaper,
+  setMarkdownPreviewActive,
+  setPreviewPaperPreparation,
+} from './markdown-preview';
 
 describe('the markdown-preview gate', () => {
   beforeEach(() => {
@@ -50,5 +56,30 @@ describe('the markdown-preview gate', () => {
     stop();
     setMarkdownPreviewActive(true);
     expect(seen).toEqual([]);
+  });
+});
+
+describe("the preview's preparation for paper", () => {
+  it('runs what the preview registered, and nothing once it is released', () => {
+    let runs = 0;
+    const release = setPreviewPaperPreparation(() => {
+      runs += 1;
+    });
+    preparePreviewForPaper();
+    release();
+    preparePreviewForPaper();
+    expect(runs).toBe(1);
+  });
+
+  // A remount registers the new preview's before the old one's release runs, so
+  // a release clearing whatever is registered would leave the new one unprepared.
+  it('leaves a later registration in place when an earlier one is released', () => {
+    const seen: string[] = [];
+    const releaseOld = setPreviewPaperPreparation(() => seen.push('old'));
+    const releaseNew = setPreviewPaperPreparation(() => seen.push('new'));
+    releaseOld();
+    preparePreviewForPaper();
+    releaseNew();
+    expect(seen).toEqual(['new']);
   });
 });
