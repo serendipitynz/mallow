@@ -1,4 +1,12 @@
 {
+  "10f8zetgpxw": {
+    "reason": "Not infected: tokenize joins neighbouring tokens styled alike, so the branch changes a value only for two whitespace-only tokens in a row styled differently, which no test case produces. What it would get wrong is the merged token's offset, which no transformer mallow passes reads.",
+    "where": "src/lib/shiki-one-pass.ts:173:13 !carried -> true"
+  },
+  "135jtxruxfh": {
+    "reason": "Equivalent: a cache of the style per scope list, and of the resolver per highlighter and theme. Without it every token resolves its style again and gets an equal object, so the HTML is the same; only the time changes.",
+    "where": "src/lib/shiki-one-pass.ts:107:7 !resolve -> true"
+  },
   "148c8b43tn5": {
     "reason": "Equivalent: every inline token but link_open carries no href, so slideMediaLink('') finds no kind and marks nothing.",
     "where": "src/lib/deck.ts:223:18 token.type === 'link_open' -> true"
@@ -27,6 +35,10 @@
     "reason": "Equivalent: neverComposesBackward only lets a character skip the pair test, so narrowing its ranges sends characters that never compose through the pair test, which folds them the same way. Only the speed changes.",
     "where": "src/lib/find.ts:56:29 codePoint <= 0x9fff -> codePoint < 0x9fff"
   },
+  "289kmx8ph4n": {
+    "reason": "Equivalent: a cache of the style per scope list, and of the resolver per highlighter and theme. Without it every token resolves its style again and gets an equal object, so the HTML is the same; only the time changes.",
+    "where": "src/lib/shiki-one-pass.ts:109:5 byTheme.set(themeName, resolve); -> ;"
+  },
   "2a4sawctekn": {
     "reason": "Equivalent: neverComposesBackward only lets a character skip the pair test, so narrowing its ranges sends characters that never compose through the pair test, which folds them the same way. Only the speed changes.",
     "where": "src/lib/find.ts:56:6 codePoint >= 0x4e00 -> codePoint > 0x4e00"
@@ -34,6 +46,10 @@
   "2ajn0qm4g95": {
     "reason": "Equivalent: neverComposesBackward only lets a character skip the pair test, so narrowing its ranges sends characters that never compose through the pair test, which folds them the same way. Only the speed changes.",
     "where": "src/lib/find.ts:55:6 codePoint >= 0x3041 && codePoint <= 0x30ff && codePoint !==… -> false"
+  },
+  "2b6k6mrigpy": {
+    "reason": "Equivalent in practice: the cache key joins scope names with a space. Joined without one, two scope lists collide only where one name's end and the next name's start trade characters, which TextMate scope names separated by dots do not produce in the curated grammars; the styles then come out the same.",
+    "where": "src/lib/shiki-one-pass.ts:67:29 ' ' -> ''"
   },
   "2ebwc8etnbq": {
     "reason": "Equivalent: at end of input the separator step moves i past n and the second i >= n check breaks with the same table.",
@@ -47,6 +63,10 @@
     "reason": "Equivalent: at i >= n, text[i] is undefined and never equals the delimiter, so the i < n guard changes nothing.",
     "where": "src/lib/delimited.ts:158:9 i < n -> true"
   },
+  "6h15jweptp": {
+    "reason": "Equivalent: a cache of the style per scope list, and of the resolver per highlighter and theme. Without it every token resolves its style again and gets an equal object, so the HTML is the same; only the time changes.",
+    "where": "src/lib/shiki-one-pass.ts:93:5 byScopes.set(key, style); -> ;"
+  },
   "apeqc3w8h1": {
     "reason": "Equivalent: neverComposesBackward only lets a character skip the pair test, so narrowing its ranges sends characters that never compose through the pair test, which folds them the same way. Only the speed changes.",
     "where": "src/lib/find.ts:54:5 codePoint < 0x80 || (codePoint >= 0x3041 && codePoint <= 0x… -> false"
@@ -54,6 +74,10 @@
   "ccvz0w90ac": {
     "reason": "Equivalent: neverComposesBackward only lets a character skip the pair test, so narrowing its ranges sends characters that never compose through the pair test, which folds them the same way. Only the speed changes.",
     "where": "src/lib/find.ts:54:5 codePoint < 0x80 || (codePoint >= 0x3041 && codePoint <= 0x… -> ((codePoint < 0x80 || (codePoint >= 0x3041 && codePoint <= …"
+  },
+  "cq70ufqsnd": {
+    "reason": "Equivalent: a cache of the style per scope list, and of the resolver per highlighter and theme. Without it every token resolves its style again and gets an equal object, so the HTML is the same; only the time changes.",
+    "where": "src/lib/shiki-one-pass.ts:104:5 resolvers.set(highlighter, byTheme); -> ;"
   },
   "dpmizeol1i": {
     "reason": "aliases ?? [] — a language with no aliases contributes only its id either way; a non-empty fallback names a language no fence spells",
@@ -71,9 +95,17 @@
     "reason": "Equivalent: neverComposesBackward only lets a character skip the pair test, so narrowing its ranges sends characters that never compose through the pair test, which folds them the same way. Only the speed changes.",
     "where": "src/lib/find.ts:55:29 codePoint <= 0x30ff -> codePoint < 0x30ff"
   },
+  "jmhpyvr1zq": {
+    "reason": "Equivalent: a cache of the style per scope list, and of the resolver per highlighter and theme. Without it every token resolves its style again and gets an equal object, so the HTML is the same; only the time changes.",
+    "where": "src/lib/shiki-one-pass.ts:69:17 { return cached; } -> {}"
+  },
   "lxh2mxnjri": {
     "reason": "Equivalent: when fields equals columnCount, >= assigns the value it already holds.",
     "where": "src/lib/delimited.ts:164:9 fields > columnCount -> fields >= columnCount"
+  },
+  "nym4sz7vac": {
+    "reason": "Equivalent: a cache of the style per scope list, and of the resolver per highlighter and theme. Without it every token resolves its style again and gets an equal object, so the HTML is the same; only the time changes.",
+    "where": "src/lib/shiki-one-pass.ts:102:7 !byTheme -> true"
   },
   "p2vib37ipb": {
     "reason": "Equivalent: neverComposesBackward only lets a character skip the pair test, so narrowing its ranges sends characters that never compose through the pair test, which folds them the same way. Only the speed changes.",

@@ -128,7 +128,8 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   コードとウィンドウの発表者）、`code-side`（スライドのコードブロックを Shiki のどちらの
   トークンで描くか。算出色から読んだ、ブロックが載る地の側。decision-19 の改訂）、
   `shiki`（ハイライタ singleton、文書ごとに読み込む文法 +
-  `stripPreBackground`）、`mermaid` + `mermaid-copy` + `codeblock`（コードコピーボタンの押下）+ `deferred-highlight`（article の表示後のコードブロックのハイライト。TASK-78。いずれも命令的 DOM 強化）、
+  `stripPreBackground`）、`shiki-one-pass`（1 回のトークン化で両テーマの色を出す。
+  singleton の `codeToHtml`。TASK-79）、`mermaid` + `mermaid-copy` + `codeblock`（コードコピーボタンの押下）+ `deferred-highlight`（article の表示後のコードブロックのハイライト。TASK-78。いずれも命令的 DOM 強化）、
   `frontmatter`、`config-parse`、`source-cap`（ソースビューの上限）、
   `delimited`（CSV/TSV パーサ + 表ビューの上限）、
   `xml-tree`（XML DOM → 上限付きツリーモデル + parsererror 文言の解析）、
@@ -971,6 +972,24 @@ Comments と Functions の規約は機械的に検査されない。コメント
   タイトルは変わらないため `core:window:allow-set-title` 権限が必要。
 - Shiki のデュアルテーマ: light はインライン、dark は `--shiki-dark` として出力し
   `on-dark` で差し替え。コードのトークン色はパレットに関わらず github-light/dark のまま。
+- **2 テーマのブロックはテーマごとではなく 1 回だけトークン化する**（TASK-79）。Shiki が
+  テーマごとに文法を回すのは、エンジンが実行中に設定されたテーマで色を決めるため。
+  `lib/shiki-one-pass` は `tokenizeLine` を 1 回回してスコープを得て、各テーマの色を
+  vscode-textmate 自身の `Theme.match` でエンジンと同じ規則（未設定の書体と前景 0 は
+  継承）で引き、HTML は Shiki が公開する `flatTokenVariants` / `tokensToHast` /
+  `hastToHtml` で組む。`getHighlighter` はこの経路を `codeToHtml` に持つハイライタを
+  返すので、プレビュー・すべてのソースビュー・スライドは呼び出し側を変えずにこれを使う。
+  **Shiki の振る舞いを 2 つ写しており、Shiki を上げるときはそれが保たれている必要がある**:
+  空行はトークン化せず状態をそのまま残す（そのため `para`・空行・`---` は setext の
+  見出しになる）、空白だけのトークンは次のトークンに渡す。`shiki-one-pass.test.ts` が
+  文字ごとに Shiki 自身の結果と比べるので、そこが変わればテストが落ちる。
+  **色は文字ごとに Shiki と同じで、span は同じではない**: Shiki はトークン種別を含む
+  エンジンのメタデータが変わる所で span を分け、こちらは両テーマで同じ見た目の隣接
+  トークンをまとめる。そのため空白が span の境目の反対側に入り、隣の span の色になる
+  ことがあるが、字形がないので見えない（計測用の文書とこのリポジトリのファイルの約 400 万
+  文字中 57 文字。下線・取り消し線・背景の付くものは 0）。扱わないオプション（単一
+  テーマ、`defaultColor`、`enforce` 付きの transformer、平文）は Shiki にそのまま渡す。
+  doc-3 の Large で Node 計測 1,005 ms → 602 ms。
 - **文法は文書がその言語を初めて求めたときに読み込み、起動時や最初の描画でまとめて読み込まない**
   （TASK-73）。ハイライタは 2 つのテーマだけで作り、文法は持たない。`highlighterFor` が
   呼び出し側の挙げる言語 — 文書のコードブロックの言語（`fenceLanguages`）、ソースビューの言語、
@@ -1926,6 +1945,8 @@ Comments と Functions の規約は機械的に検査されない。コメント
   `kinari`（decision-19 §7 がリリースから取るもの、通知が名指す版）・
   `code-side`（半透明の層を重ねて求める地と、その輝度から決まる側）・
   `shiki`（文書のコードブロックが挙げる言語と、キュレーション済みの名前から文法 ID への解決）・
+  `shiki-one-pass`（両テーマで各文字が Shiki と同じ色になること。複数の言語と空行。
+  transformer のフック。Shiki に任せるもの）・
   `custom-emoji`＝Tauri 層を
   モック）をカバーする。
   Node 環境で走るため jsdom/GUI は不要。markdown のテストはファイル先頭の `vi.setConfig` 1 行で

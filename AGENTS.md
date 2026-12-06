@@ -143,7 +143,8 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   presenter), `code-side` (which of Shiki's token sets a slide's code block is
   drawn with: the side of the ground it sits on, read from computed colours —
   decision-19's amendment), `shiki` (highlighter singleton, the grammars
-  loaded per document + `stripPreBackground`), `mermaid` + `mermaid-copy` + `codeblock` (the code-copy button's press) + `deferred-highlight` (the code blocks
+  loaded per document + `stripPreBackground`), `shiki-one-pass` (both themes'
+  colours from one tokenization — the singleton's `codeToHtml`, TASK-79), `mermaid` + `mermaid-copy` + `codeblock` (the code-copy button's press) + `deferred-highlight` (the code blocks
   highlighted after the article is shown, TASK-78; imperative DOM
   enhancements), `frontmatter`, `config-parse`, `source-cap` (source-view size
   caps), `delimited` (CSV/TSV parser + table caps), `xml-tree` (XML DOM → bounded
@@ -1106,6 +1107,28 @@ hold rather than as an exhaustive style guide.
   Tauri window title, so this needs the `core:window:allow-set-title` capability.
 - Shiki dual theme: light is inlined, dark emitted as `--shiki-dark` and swapped
   under `on-dark`. Code token colors stay github-light/dark regardless of palette.
+- **A dual-theme block is tokenized once, not once per theme** (TASK-79). Shiki
+  runs the grammar per theme because the engine resolves colours against the
+  theme set while it runs; `lib/shiki-one-pass` runs `tokenizeLine` once for the
+  scopes and resolves each theme's colour from them with vscode-textmate's own
+  `Theme.match`, applied as the engine applies it (an unset font style and a
+  foreground of 0 inherit), then builds the HTML with Shiki's exported
+  `flatTokenVariants` / `tokensToHast` / `hastToHtml`. `getHighlighter` hands out
+  a highlighter whose `codeToHtml` takes this path, so the preview, every source
+  view and the slides share it with no change at their call sites. **It copies
+  two of Shiki's behaviours, and a Shiki upgrade has to keep them true**: an empty
+  line is not tokenized and leaves the state as it was (which is why `para`, a
+  blank line and `---` read as a setext heading), and a whitespace-only token is
+  given to the token after it. `shiki-one-pass.test.ts` compares the result with
+  Shiki's own per character, so a change there fails it. **The colours are
+  Shiki's per character, the spans are not**: Shiki splits a span wherever the
+  engine's metadata changes, token type included, and this joins neighbours
+  styled alike in both themes — so a space can sit on the other side of a span
+  boundary and take the other span's colour, which no glyph shows (57 of about
+  4 million characters across the bench documents and this repository's own
+  files, none underlined, struck or given a background). Options it does not
+  handle (a single theme, `defaultColor`, an `enforce`d transformer, plain text)
+  go to Shiki unchanged. Measured in Node on doc-3's Large: 1,005 ms → 602 ms.
 - **A grammar is loaded when a document first asks for its language, never up
   front** (TASK-73). The highlighter is created with the two themes and no
   grammar; `highlighterFor` loads the languages a caller names — a document's
@@ -2194,7 +2217,9 @@ hold rather than as an exhaustive style guide.
   `kinari` (what decision-19 §7 takes from the release, and the notice naming its
   version), `code-side` (the ground composited from translucent layers and the side
   its luminance gives), `shiki` (the languages a document's fences name, and the
-  curated names resolved to grammar ids), and
+  curated names resolved to grammar ids), `shiki-one-pass` (each character
+  coloured as Shiki colours it, in both themes, across languages and an empty
+  line; the transformer hooks; what is left to Shiki), and
   `custom-emoji` with the Tauri layer mocked). Run a Node environment, so no jsdom/GUI is needed. The
   markdown suite raises its timeout with one `vi.setConfig` at the top of the
   file — not a third argument per `it` (the formatter expands a three-argument
