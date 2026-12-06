@@ -128,7 +128,7 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   コードとウィンドウの発表者）、`code-side`（スライドのコードブロックを Shiki のどちらの
   トークンで描くか。算出色から読んだ、ブロックが載る地の側。decision-19 の改訂）、
   `shiki`（ハイライタ singleton、文書ごとに読み込む文法 +
-  `stripPreBackground`）、`mermaid` + `mermaid-copy` + `codeblock`（コードコピーボタンの押下、命令的 DOM 強化）、
+  `stripPreBackground`）、`mermaid` + `mermaid-copy` + `codeblock`（コードコピーボタンの押下）+ `deferred-highlight`（article の表示後のコードブロックのハイライト。TASK-78。いずれも命令的 DOM 強化）、
   `frontmatter`、`config-parse`、`source-cap`（ソースビューの上限）、
   `delimited`（CSV/TSV パーサ + 表ビューの上限）、
   `xml-tree`（XML DOM → 上限付きツリーモデル + parsererror 文言の解析）、
@@ -573,7 +573,7 @@ Comments と Functions の規約は機械的に検査されない。コメント
   `binary` は `lib/i18n` で文言を持つ。バイナリ形式の追加は `BINARY_MAGICS` に 1 行
   足すだけ。**UTF-8 BOM は `read_file` で除去する** — 下流のパーサで再度剥がさない。
 - Markdown は**実行時に WebView 内でレンダリング**する（ビルド時ではない）。
-  `renderMarkdown` は `{ html, headings }` を返し、先頭の front-matter（YAML `---` /
+  `renderMarkdown` は `{ html, headings, highlightCode }` を返し、先頭の front-matter（YAML `---` /
   TOML `+++`）は key/value テーブルとして抽出表示する。
 - Markdown の HTML は `dangerouslySetInnerHTML` で注入。命令的強化（mermaid 描画、
   外部リンク横取り、コードコピーボタンのクリック）は `[result, mode, t]` 依存の
@@ -582,7 +582,20 @@ Comments と Functions の規約は機械的に検査されない。コメント
   足すと、レイアウトとペイントが済んだ article の全ブロックを書き換えるため、article
   全体のレイアウトとペイントがやり直しになる。1 MiB の文書では article が最初に出てから
   約 400 ms 後だった。ここで DOM に足すものは同じ代価を払う。クリックは article に
-  付けた 1 つのリスナーで受ける。
+  付けた 1 つのリスナーで受ける。**コードブロックのハイライトは article の表示後に行う**
+  （TASK-78）: `deferHighlight` を付けた `renderMarkdown` は各フェンスをテキストだけの
+  `pre.shiki.shiki-pending` として出し、HTML を書いた直後のレイアウトの effect から始まる
+  `lib/deferred-highlight` が、画面にかかるブロックを最初のペイントの前に、残りをその後の
+  短いスライスで、画面に近いものから順にハイライトする。これも強化処理の 1 つなので、下の
+  不変条件のとおり HTML を書いた直後にしか article へ書き込まない。**ハイライト前の
+  ブロックはハイライト後と同じ高さ**で、記憶したスクロール位置とアウトラインのスクロール
+  連動はこれに依っている。テキストは Shiki のブロックと同じもの（`@shikijs/markdown-it`
+  と同じく末尾の改行を 1 つ落とす）で、doc-3 の Large の 378 ブロックすべてで WKWebView と
+  Chromium の高さが一致した。**ハイライト前のブロックを紙に出してはならない**: `Print…` は
+  プレビューが `setPreviewPaperPreparation` に登録した処理を（印刷イベントは当てにできない
+  ため）、`Export as PDF…` はターゲットの `prepare` を、unattended の書き出しは描画完了を
+  知らせる前の flush を通り、どれも残りを同期でハイライトする。デッキのコードは従来どおり
+  描画時にハイライトする。
   プレビュー↔ソース切替で article が再マウントされるため、強化処理を再実行する必要が
   ある。**`mode` を依存配列に残すこと。** **`{ __html }` オブジェクトは `result` で
   メモ化しており、リテラルに戻すと TASK-29 の不具合が再発する**: React 19 はこの prop を
