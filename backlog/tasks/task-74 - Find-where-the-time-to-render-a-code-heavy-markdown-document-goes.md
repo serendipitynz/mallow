@@ -1,10 +1,10 @@
 ---
 id: TASK-74
 title: Find where the time to render a code-heavy markdown document goes
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-11-23T06:07:00Z'
-updated_date: '2026-12-06T00:23:31Z'
+updated_date: '2026-12-06T00:42:07Z'
 labels:
   - research
 dependencies: []
@@ -93,4 +93,8 @@ doc-2 の手順 (warm・args、各 5 回、2026-12-06、MacBook Air M2) で、�
 ## 確認
 
 `pnpm lint`・`pnpm build`・`pnpm test` (823 件) が通った。`pnpm mutation --since main` は 46.7% と出たが、`copyButtons` の 4 つの変異は手で当てるとテストが落ちる (markdown.test.ts の 3 件、deck.test.ts の 1 件)。生き残りは一度だけ実行される初期化 (`createMarkdownIt` と `getMd` のキャッシュ) の行で、mutator が実行するテストを選べていないと見ている。残りは変更前からある `localImageRule` と `getMd` のキャッシュの変異。Rust 側は変更していない。実アプリでコピーボタンを押す操作 (クリックの委譲、コピー後の表示) は確認していない。
+
+## フォローアップ
+
+AC #2 で提案した変更のうち、2 と 3 をタスクにした: TASK-78 (画面外のコードブロックのハイライトを表示後に回す)、TASK-79 (2 テーマの色を 1 回のトークン化で出す)。4 (画面外のレイアウト) は TASK-78 の後に残るかを見てから判断する。
 <!-- SECTION:NOTES:END -->
