@@ -30,6 +30,12 @@ describe('renderDeck — the split and the directives', () => {
     expect(slides[0]).toContain('language-kotlin');
   });
 
+  it('gives a code block no copy button', async () => {
+    const { slides } = await renderDeck(deck('# One\n\n```js\nconst a = 1;\n```\n'));
+    expect(slides[0]).toContain('<pre class="shiki');
+    expect(slides[0]).not.toContain('code-block');
+  });
+
   it('splits at every horizontal rule, one inline SVG per slide', async () => {
     const { slides, size } = await renderDeck(deck('# One\n\n---\n\n# Two\n\n---\n\n# Three\n'));
     expect(slides).toHaveLength(3);
