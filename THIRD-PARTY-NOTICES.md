@@ -888,7 +888,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/wooorm/devlop#readme
 - License text: [T24](#t24)
 
-### dompurify 3.4.18
+### dompurify 3.5.0
 
 - License: (MPL-2.0 OR Apache-2.0)
 - Author: Dr.-Ing. Mario Heiderich, Cure53
