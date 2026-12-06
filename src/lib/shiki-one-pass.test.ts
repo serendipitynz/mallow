@@ -74,16 +74,18 @@ beforeAll(async () => {
  *  itself. */
 function styledCharacters(html: string): string[] {
   const out: string[] = [];
-  const doc = html
-    .replace(/&#x3C;/g, '<')
-    .replace(/&#x26;/g, '&')
-    .replace(/&#x22;/g, '"');
-  for (const match of doc.matchAll(/<span class="line">|<span style="([^"]*)">([^<]*)<\/span>/g)) {
+  // Decoded after the match: a decoded `<` inside a span would end `[^<]*` there
+  // and drop the span from the comparison.
+  for (const match of html.matchAll(/<span class="line">|<span style="([^"]*)">([^<]*)<\/span>/g)) {
     if (match[2] === undefined) {
       out.push('\n');
       continue;
     }
-    for (const ch of match[2]) {
+    const text = match[2]
+      .replace(/&#x3C;/g, '<')
+      .replace(/&#x26;/g, '&')
+      .replace(/&#x22;/g, '"');
+    for (const ch of text) {
       out.push(`${ch} ${match[1]}`);
     }
   }
@@ -94,7 +96,9 @@ describe('codeToHtmlOnce', () => {
   it.each(SAMPLES)('colours every %s character as Shiki does, in both themes', (lang, code) => {
     const theirs = styledCharacters(shiki.codeToHtml(code, { lang, themes: SHIKI_THEMES }));
     const ours = styledCharacters(codeToHtmlOnce(shiki, code, { lang, themes: SHIKI_THEMES }) ?? '');
-    expect(ours.map((c) => c[0])).toEqual(theirs.map((c) => c[0]));
+    const text = (chars: string[]) => chars.map((c) => c[0]).join('');
+    expect(text(ours)).toBe(`\n${code}`);
+    expect(text(theirs)).toBe(text(ours));
     // Whitespace carries no ink, and where Shiki splits a span this does not, a
     // space can fall to the other side of the boundary.
     const inked = (chars: string[]) => chars.filter((c) => !/^\s/.test(c));
