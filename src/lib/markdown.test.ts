@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderMarkdown, setCustomEmoji } from './markdown';
+import { frameCodeBlock, renderMarkdown, setCustomEmoji } from './markdown';
 
 // Headroom for the first render, which boots the Shiki highlighter (WASM +
 // grammars) and can exceed the 5s default on a cold or slow machine. Set for
@@ -228,6 +228,36 @@ describe('renderMarkdown — normal rendering still works', () => {
       [2, 'B'],
       [3, 'C'],
     ]);
+  });
+});
+
+describe('renderMarkdown — the frame and copy button of a code block (TASK-74)', () => {
+  it('puts a highlighted block in its frame, with the copy button after the <pre>', async () => {
+    const { html } = await renderMarkdown('```js\nconst a = 1;\n```\n');
+    expect(html).toMatch(
+      /^<div class="code-block"><pre class="shiki[\s\S]*<\/pre><button type="button" class="code-block__copy" aria-label="コードをコピー" title="コピー"><svg[\s\S]*<\/svg><\/button><\/div>\n$/,
+    );
+  });
+
+  it('frames a block inside a list item too', async () => {
+    const { html } = await renderMarkdown('- item\n\n  ```js\n  x\n  ```\n');
+    expect(html).toMatch(/<li>[\s\S]*<div class="code-block"><pre class="shiki/);
+  });
+
+  it('frames a block shown as plain text', async () => {
+    const { html } = await renderMarkdown('```haskell\nmain = pure ()\n```\n');
+    expect(html).toMatch(/<div class="code-block"><pre class="shiki[^"]*"[^>]*><code[^>]*language-text/);
+  });
+
+  it('leaves a mermaid diagram without a frame', async () => {
+    const { html } = await renderMarkdown('```mermaid\ngraph TD;A-->B;\n```\n');
+    expect(html).not.toContain('code-block');
+  });
+
+  it('returns any fence output that is not a Shiki block as it came', () => {
+    expect(frameCodeBlock('<pre class="mermaid">x</pre>\n')).toBe('<pre class="mermaid">x</pre>\n');
+    expect(frameCodeBlock('<pre><code>x</code></pre>\n')).toBe('<pre><code>x</code></pre>\n');
+    expect(frameCodeBlock('')).toBe('');
   });
 });
 

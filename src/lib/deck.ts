@@ -317,7 +317,9 @@ function getRenderer(set: DeckThemes, size: string | null): Promise<DeckRenderer
   if (existing) {
     return existing;
   }
-  const created = createMarkdownIt({ localImageRule: false }).then((md) => createRenderer(md, set, size));
+  const created = createMarkdownIt({ localImageRule: false, copyButtons: false }).then((md) =>
+    createRenderer(md, set, size),
+  );
   renderers.bySize.set(size, created);
   return created;
 }

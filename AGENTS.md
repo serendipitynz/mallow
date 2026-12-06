@@ -143,7 +143,7 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   presenter), `code-side` (which of Shiki's token sets a slide's code block is
   drawn with: the side of the ground it sits on, read from computed colours —
   decision-19's amendment), `shiki` (highlighter singleton, the grammars
-  loaded per document + `stripPreBackground`), `mermaid` + `mermaid-copy` + `codeblock` (imperative DOM
+  loaded per document + `stripPreBackground`), `mermaid` + `mermaid-copy` + `codeblock` (the code-copy button's press; imperative DOM
   enhancements), `frontmatter`, `config-parse`, `source-cap` (source-view size
   caps), `delimited` (CSV/TSV parser + table caps), `xml-tree` (XML DOM → bounded
   tree model + parse-error text), `html-doc` (HTML markup transform + render
@@ -644,8 +644,14 @@ hold rather than as an exhaustive style guide.
   `renderMarkdown` returns `{ html, headings }`; leading front-matter (YAML `---`
   / TOML `+++`) is extracted and shown as a key/value table.
 - The markdown HTML is injected via `dangerouslySetInnerHTML`. Imperative
-  enhancements (code-copy buttons, mermaid render, external-link interception) run
-  in a `useEffect` keyed on `[result, mode, t]`. Toggling preview↔source remounts the
+  enhancements (mermaid render, external-link interception, the code-copy
+  buttons' click) run in a `useEffect` keyed on `[result, mode, t]`. **A code
+  block's frame and copy button are in the rendered HTML, not added by that
+  effect** (`frameCodeBlock` in `lib/markdown`, TASK-74): added afterwards, the
+  pass rewrote every block of an article already laid out and painted, and the
+  whole article was laid out and painted again — about 400 ms after it first
+  appeared on a 1 MiB document. Anything else added to the DOM there pays the
+  same; the click is one listener on the article. Toggling preview↔source remounts the
   article, so those enhancements must re-run — **keep `mode` in the deps.** **The
   `{ __html }` object is memoised on `result`, and a literal there is TASK-29's
   bug**: React 19 compares that prop by identity and rewrites `innerHTML` whenever

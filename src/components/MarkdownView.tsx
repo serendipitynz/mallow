@@ -5,7 +5,7 @@ import { useOutlineFocusReturn } from '../hooks/useOutlineFocusReturn';
 import { useLeaveReport, useRememberedScroll, type ViewMemory } from '../hooks/useViewMemory';
 import { UNATTENDED } from '../lib/build-flags';
 import { onMacPlatform } from '../lib/chord';
-import { enhanceCodeBlocks } from '../lib/codeblock';
+import { copyCodeBlock } from '../lib/codeblock';
 import { setFindTarget } from '../lib/find-target';
 import { useT } from '../lib/i18n';
 import { isDeck } from '../lib/is-deck';
@@ -113,7 +113,6 @@ export function MarkdownView({ source, path, memory }: { source: string; path: s
       return;
     }
 
-    enhanceCodeBlocks(article);
     const mermaid = renderMermaid(article, (message) => t('mermaidFailed', { message })).catch((e) =>
       console.error('Failed to render mermaid diagrams', e),
     );
@@ -142,6 +141,11 @@ export function MarkdownView({ source, path, memory }: { source: string; path: s
     }
 
     const onClick = (e: MouseEvent) => {
+      const copyButton = (e.target as HTMLElement).closest<HTMLElement>('.code-block__copy');
+      if (copyButton) {
+        copyCodeBlock(copyButton);
+        return;
+      }
       const anchor = (e.target as HTMLElement).closest('a');
       if (!anchor) {
         return;

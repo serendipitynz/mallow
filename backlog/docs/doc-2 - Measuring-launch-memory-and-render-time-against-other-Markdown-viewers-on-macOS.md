@@ -62,7 +62,10 @@ All in `scripts/bench/`:
   that leaves out every app running at the start, so only the launched app's
   windows are ever captured; it compares 4×4-pixel block sums of the window's
   area frame by frame at 60 fps (half a point per pixel) and prints first paint,
-  complete and the window it measured, plus a PNG of the final frame. `procs`
+  complete and the window it measured, plus a PNG of the final frame. It also
+  prints the launch's wall-clock time (`launchedAtEpochMs`), which is what places
+  a time an app records about itself on the run's timeline (TASK-74 did this with
+  a build that recorded its own phases). `procs`
   prints the attributed pids.
 - `run.mjs` — `measure` quits the app, resets its saved state, launches it under
   launchwatch, waits until 20 s after the launch and reads the memory; runs are
@@ -72,7 +75,10 @@ All in `scripts/bench/`:
   WebAssembly memory lives, `JS JIT generated code` …), which is what says what
   holds a difference. `--app-path mallow=<path>` measures a build where it was
   built rather than the copy in `/Applications`; mallow is single-instance
-  across copies, so neither may be running. `summary` prints the median
+  across copies, so neither may be running. `--frames-dir <dir>` keeps the
+  window as it looked at every change, a folder per run, which is how a change
+  in `changesMs` is told apart from another; it costs an image per changed
+  frame, so a session with it is for looking, not for timing. `summary` prints the median
   (min–max) per app, target and start.
 
 ## Preparation

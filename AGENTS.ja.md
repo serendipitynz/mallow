@@ -128,7 +128,7 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   コードとウィンドウの発表者）、`code-side`（スライドのコードブロックを Shiki のどちらの
   トークンで描くか。算出色から読んだ、ブロックが載る地の側。decision-19 の改訂）、
   `shiki`（ハイライタ singleton、文書ごとに読み込む文法 +
-  `stripPreBackground`）、`mermaid` + `mermaid-copy` + `codeblock`（命令的 DOM 強化）、
+  `stripPreBackground`）、`mermaid` + `mermaid-copy` + `codeblock`（コードコピーボタンの押下、命令的 DOM 強化）、
   `frontmatter`、`config-parse`、`source-cap`（ソースビューの上限）、
   `delimited`（CSV/TSV パーサ + 表ビューの上限）、
   `xml-tree`（XML DOM → 上限付きツリーモデル + parsererror 文言の解析）、
@@ -575,8 +575,14 @@ Comments と Functions の規約は機械的に検査されない。コメント
 - Markdown は**実行時に WebView 内でレンダリング**する（ビルド時ではない）。
   `renderMarkdown` は `{ html, headings }` を返し、先頭の front-matter（YAML `---` /
   TOML `+++`）は key/value テーブルとして抽出表示する。
-- Markdown の HTML は `dangerouslySetInnerHTML` で注入。命令的強化（コードコピー、
-  mermaid 描画、外部リンク横取り）は `[result, mode, t]` 依存の `useEffect` で実行する。
+- Markdown の HTML は `dangerouslySetInnerHTML` で注入。命令的強化（mermaid 描画、
+  外部リンク横取り、コードコピーボタンのクリック）は `[result, mode, t]` 依存の
+  `useEffect` で実行する。**コードブロックの枠とコピーボタンはこの effect で足すのでは
+  なく、描画した HTML に含める**（`lib/markdown` の `frameCodeBlock`、TASK-74）。後から
+  足すと、レイアウトとペイントが済んだ article の全ブロックを書き換えるため、article
+  全体のレイアウトとペイントがやり直しになる。1 MiB の文書では article が最初に出てから
+  約 400 ms 後だった。ここで DOM に足すものは同じ代価を払う。クリックは article に
+  付けた 1 つのリスナーで受ける。
   プレビュー↔ソース切替で article が再マウントされるため、強化処理を再実行する必要が
   ある。**`mode` を依存配列に残すこと。** **`{ __html }` オブジェクトは `result` で
   メモ化しており、リテラルに戻すと TASK-29 の不具合が再発する**: React 19 はこの prop を

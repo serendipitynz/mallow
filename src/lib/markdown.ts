@@ -10,6 +10,7 @@ import anchor from 'markdown-it-anchor';
 import { full as emoji } from 'markdown-it-emoji';
 import builtinEmojiDefs from 'markdown-it-emoji/lib/data/full.mjs';
 import githubAlerts from 'markdown-it-github-alerts';
+import { COPY_ICON, COPY_IDLE_LABEL, COPY_IDLE_TITLE } from './codeblock';
 import { extractFrontMatter, renderFrontMatterTable } from './frontmatter';
 import type { Heading } from './heading';
 import { type RefResolver, rewriteRef } from './html-doc';
@@ -115,6 +116,33 @@ function mermaidFence(md: MarkdownIt): void {
     }
     return defaultFence(tokens, idx, options, env, self);
   };
+}
+
+const COPY_BUTTON = `<button type="button" class="code-block__copy" aria-label="${COPY_IDLE_LABEL}" title="${COPY_IDLE_TITLE}">${COPY_ICON}</button>`;
+
+/**
+ * Put a highlighted code block in its frame with its copy button, or return any
+ * other fence output (a mermaid diagram's `<pre>`, markdown-it's own block) as it
+ * came.
+ *
+ * Written into the HTML rather than added to the DOM after it is shown (TASK-74):
+ * done afterwards, the pass rewrote every block of a document that was already
+ * laid out and painted, so the whole article was laid out and painted again —
+ * about 400 ms after the article first appeared on a 1 MiB document with 378
+ * blocks, measured with doc-2's procedure.
+ */
+export function frameCodeBlock(html: string): string {
+  if (!html.startsWith('<pre class="shiki')) {
+    return html;
+  }
+  return `<div class="code-block">${html.trimEnd()}${COPY_BUTTON}</div>\n`;
+}
+
+/** Frame every highlighted fence ({@link frameCodeBlock}). */
+function codeBlockFrames(md: MarkdownIt): void {
+  /* biome-ignore lint/style/noNonNullAssertion: see the same assertion in `mermaidFence`. */
+  const fence = md.renderer.rules.fence!;
+  md.renderer.rules.fence = (tokens, idx, options, env, self) => frameCodeBlock(fence(tokens, idx, options, env, self));
 }
 
 /** `- [ ] ` / `- [x] ` at the very start of a list item's first paragraph.
@@ -397,9 +425,13 @@ function isBareFileNameLink(link: { schema: string; raw: string }): boolean {
  * `localImageRule` is off for a deck (`lib/deck`): Marpit turns a background
  * image's token into an inline style in its own inline rule, which no render rule
  * ever sees, so the deck applies decision-17 on the token instead — and a second
- * pass here would refuse the `asset:` URL the first one wrote.
+ * pass here would refuse the `asset:` URL the first one wrote. `copyButtons` is
+ * off for a deck too: a slide is looked at, not copied from.
  */
-export async function createMarkdownIt(options: { localImageRule: boolean }): Promise<MarkdownIt> {
+export async function createMarkdownIt(options: {
+  localImageRule: boolean;
+  copyButtons: boolean;
+}): Promise<MarkdownIt> {
   const highlighter = await getHighlighter();
   // Security boundary: mallow opens untrusted Markdown, so raw HTML embedded
   // in a document is NOT rendered. `html: false` makes markdown-it escape any
@@ -459,6 +491,9 @@ export async function createMarkdownIt(options: { localImageRule: boolean }): Pr
   }
   // Must run after the Shiki plugin so it wraps Shiki's fence rule.
   mermaidFence(md);
+  if (options.copyButtons) {
+    codeBlockFrames(md);
+  }
 
   return md;
 }
@@ -467,7 +502,7 @@ let mdPromise: Promise<MarkdownIt> | null = null;
 
 function getMd(): Promise<MarkdownIt> {
   if (!mdPromise) {
-    mdPromise = createMarkdownIt({ localImageRule: true });
+    mdPromise = createMarkdownIt({ localImageRule: true, copyButtons: true });
   }
   return mdPromise;
 }
