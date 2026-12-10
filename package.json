@@ -38,7 +38,6 @@
     "@tauri-apps/plugin-process": "~2.4.0",
     "@tauri-apps/plugin-store": "~2.5.1",
     "@tauri-apps/plugin-updater": "~2.14.1",
-    "@tauri-apps/plugin-window-state": "~2.5.0",
     "github-slugger": "^2.0.0",
     "json5": "^2.2.3",
     "jsonc-parser": "^3.3.1",

@@ -15,12 +15,12 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 
 ## Summary
 
-- npm (production) dependencies: 203
+- npm (production) dependencies: 202
   - MIT: 134
   - ISC: 36
   - BSD-3-Clause: 8
   - Apache-2.0: 6
-  - MIT OR Apache-2.0: 6
+  - MIT OR Apache-2.0: 5
   - MIT-0: 4
   - Unlicense: 2
   - Apache-2.0 OR MIT: 1
@@ -264,12 +264,6 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - License text: [T71](#t71)
 
 ### @tauri-apps/plugin-updater 2.14.1
-
-- License: MIT OR Apache-2.0
-- Homepage: https://github.com/tauri-apps/plugins-workspace#readme
-- License text: [T71](#t71)
-
-### @tauri-apps/plugin-window-state 2.5.0
 
 - License: MIT OR Apache-2.0
 - Homepage: https://github.com/tauri-apps/plugins-workspace#readme
