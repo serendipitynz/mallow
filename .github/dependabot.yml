@@ -22,6 +22,12 @@ updates:
         update-types:
           - minor
           - patch
+    # Propose a version only once it is as old as pnpm-workspace.yaml's
+    # minimumReleaseAge, which CI's install enforces. Security updates skip the
+    # cooldown but not that hold; one too young for it needs an entry in
+    # minimumReleaseAgeExclude.
+    cooldown:
+      default-days: 7
     # The npm half of the tauri hold; the cargo entry below says why.
     ignore:
       - dependency-name: '@tauri-apps/*'

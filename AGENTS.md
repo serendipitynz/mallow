@@ -2355,7 +2355,20 @@ hold rather than as an exhaustive style guide.
   ignored, and an entry goes when its reason does. **Dependabot** is the other
   half: alerts and security updates are on in the repository settings, and
   `.github/dependabot.yml` asks for weekly version updates of npm, cargo and the
-  Actions, minor and patch grouped per ecosystem. **A tauri minor is moved by a
+  Actions, minor and patch grouped per ecosystem. **An npm version reaches the
+  lockfile only once it has been public for 7 days**: `minimumReleaseAge` in
+  `pnpm-workspace.yaml` makes pnpm refuse a younger one, and CI's
+  `--frozen-lockfile` install checks the lockfile against it, so a pull request
+  carrying one fails rather than merging. It is set in the repository because a
+  hold kept only in a local pnpm config let PR#167 pass CI and merge with 20
+  younger entries, after which a local `pnpm install` — and every `pnpm` script,
+  since pnpm 11 installs before running one — failed until they came of age.
+  Dependabot's npm `cooldown` waits the same 7 days before proposing a version.
+  Whether its own lockfile resolution keeps the hold for transitive dependencies
+  is unmeasured; where it does not, its pull request fails CI instead. **Security
+  updates skip the cooldown but not the hold**: one younger than 7 days needs an
+  entry in `minimumReleaseAgeExclude` with its reason, removed once the version
+  is older than the hold. cargo has no such hold. **A tauri minor is moved by a
   task, never by Dependabot** (TASK-55). tauri-cli refuses to build when `tauri`
   and `@tauri-apps/api`, or a `tauri-plugin-*` crate and its
   `@tauri-apps/plugin-*` package, differ in major or minor (`info/plugins.rs` in
