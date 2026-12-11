@@ -3695,7 +3695,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Repository: https://github.com/serde-rs/serde
 - License text: [T110](#t110), [T104](#t104)
 
-### serde_json 1.0.154
+### serde_json 1.0.157
 
 - License: MIT OR Apache-2.0
 - Repository: https://github.com/serde-rs/json
