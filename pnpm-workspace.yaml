@@ -21,3 +21,14 @@ allowBuilds:
 # names why it stays; remove it once the reason no longer holds.
 auditConfig:
   ignoreGhsas: []
+
+# A version is installed only once it has been public for 7 days (10080
+# minutes). Held here rather than only in a local pnpm config so that CI's
+# frozen install checks the lockfile against it too: held locally alone, a pull
+# request whose lockfile carried a younger version passed CI and merged, and a
+# local `pnpm install` — and every `pnpm` script, which installs first — then
+# failed until that version came of age. A security fix that cannot wait goes in
+# minimumReleaseAgeExclude with its reason, and leaves once it is older than
+# the hold.
+minimumReleaseAge: 10080
+minimumReleaseAgeExclude: []
