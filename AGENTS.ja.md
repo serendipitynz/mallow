@@ -2068,7 +2068,19 @@ Comments と Functions の規約は機械的に検査されない。コメント
   `src-tauri/.cargo/audit.toml`。それ以外は無視せず、理由がなくなった項目は消す。
   **もう半分は Dependabot**: alerts とセキュリティ更新をリポジトリ設定で有効にし、
   `.github/dependabot.yml` で npm・cargo・Actions の版更新を週次で求める（minor と
-  patch はエコシステムごとにまとめる）。**tauri のマイナーを上げるのはタスクであって、
+  patch はエコシステムごとにまとめる）。**npm のパッケージは、公開から 7 日経った版しか
+  lockfile に入らない**: `pnpm-workspace.yaml` の `minimumReleaseAge` で pnpm がそれより
+  新しい版を拒否し、CI の `--frozen-lockfile` によるインストールが lockfile をこの条件で
+  検査するので、新しすぎる版を含む pull request はマージされる前に CI で落ちる。
+  リポジトリに設定しているのは、公開後の待機期間をローカルの pnpm 設定だけで持っていたときに、
+  PR#167 が新しすぎる 20 件を含んだまま CI を通ってマージされたため。その後はそれらの版が
+  7 日を過ぎるまで、ローカルの `pnpm install` が失敗し、pnpm 11 は実行前にインストール
+  するので `pnpm` のスクリプトもすべて失敗した。Dependabot の npm の `cooldown` も同じ
+  7 日を待ってから版を提案する。Dependabot 自身の lockfile 解決が推移的な依存にもこの
+  待機期間を守るかは未計測で、守らない場合はその pull request が CI で落ちる。
+  **セキュリティ更新は cooldown の対象外だが、待機期間からは外れない**: 7 日経っていない版が
+  必要なら `minimumReleaseAgeExclude` に理由付きで加え、その版が 7 日を過ぎたら消す。
+  cargo にはこの待機期間はない。**tauri のマイナーを上げるのはタスクであって、
   Dependabot ではない**（TASK-55）。tauri-cli は `tauri` と `@tauri-apps/api`、あるいは
   `tauri-plugin-*` クレートとその `@tauri-apps/plugin-*` パッケージのメジャーかマイナーが
   食い違うとビルドを拒否する（tauri-cli 2.12.4 の `info/plugins.rs`）。一方 Dependabot は
