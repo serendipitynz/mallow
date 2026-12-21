@@ -211,10 +211,7 @@ export function openWindow(location?: InitialLocation): Promise<string> {
  *  for the reason that one is tagged: a caller has to be forced through the case
  *  it would otherwise forget, which here is the folder that went away. */
 export type RecentChoice =
-  | { kind: 'missing'; gone: boolean }
-  | { kind: 'replace' }
-  | { kind: 'focused'; label: string }
-  | { kind: 'opened' };
+  { kind: 'missing'; gone: boolean } | { kind: 'replace' } | { kind: 'focused'; label: string } | { kind: 'opened' };
 
 /** Choose a recent folder, with `newWindow` saying whether the reader held the
  *  new-window modifier.

@@ -14,10 +14,7 @@ import type { DownloadEvent } from '@tauri-apps/plugin-updater';
 /** What a manual update check has to report. The automatic one shows nothing:
  *  `checking` and `failed` never reach the screen on that path. */
 export type CheckState =
-  | { status: 'idle' }
-  | { status: 'checking' }
-  | { status: 'upToDate' }
-  | { status: 'failed'; message: string };
+  { status: 'idle' } | { status: 'checking' } | { status: 'upToDate' } | { status: 'failed'; message: string };
 
 export interface UpdateTarget {
   version: string;
@@ -105,9 +102,7 @@ export function requestCheck(activity: UpdaterActivity, trigger: CheckTrigger): 
 }
 
 export type CheckResult =
-  | { kind: 'upToDate' }
-  | { kind: 'available'; target: UpdateTarget }
-  | { kind: 'failed'; message: string };
+  { kind: 'upToDate' } | { kind: 'available'; target: UpdateTarget } | { kind: 'failed'; message: string };
 
 /** The check line and the flow to show, each null where it stays as it is. */
 export interface CheckReport {
@@ -138,9 +133,7 @@ export function canConfirmInstall(activity: UpdaterActivity, hasOffer: boolean):
 }
 
 export type InstallResult =
-  | { kind: 'installFailed'; message: string }
-  | { kind: 'installSucceeded' }
-  | { kind: 'relaunchFailed' };
+  { kind: 'installFailed'; message: string } | { kind: 'installSucceeded' } | { kind: 'relaunchFailed' };
 
 /**
  * The flow once the install has run.
