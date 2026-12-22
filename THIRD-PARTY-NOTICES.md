@@ -142,7 +142,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/iconify/iconify
 - License text: [T3](#t3)
 
-### @iconify/utils 3.1.7
+### @iconify/utils 3.1.8
 
 - License: MIT
 - Author: Vjacheslav Trushkin
@@ -170,56 +170,56 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/mermaid-js/mermaid/tree/develop/packages/mermaid/parser/#readme
 - License text: [T7](#t7)
 
-### @shikijs/core 4.6.0
+### @shikijs/core 4.6.1
 
 - License: MIT
 - Author: Pine Wu
 - Homepage: https://github.com/shikijs/shiki#readme
 - License text: [T8](#t8)
 
-### @shikijs/engine-javascript 4.6.0
+### @shikijs/engine-javascript 4.6.1
 
 - License: MIT
 - Author: Anthony Fu
 - Homepage: https://github.com/shikijs/shiki#readme
 - License text: [T8](#t8)
 
-### @shikijs/engine-oniguruma 4.6.0
+### @shikijs/engine-oniguruma 4.6.1
 
 - License: MIT
 - Author: Anthony Fu
 - Homepage: https://github.com/shikijs/shiki#readme
 - License text: [T8](#t8)
 
-### @shikijs/langs 4.6.0
+### @shikijs/langs 4.6.1
 
 - License: MIT
 - Author: Anthony Fu
 - Homepage: https://github.com/shikijs/shiki#readme
 - License text: [T8](#t8)
 
-### @shikijs/markdown-it 4.6.0
+### @shikijs/markdown-it 4.6.1
 
 - License: MIT
 - Author: Anthony Fu
 - Homepage: https://github.com/shikijs/shiki#readme
 - License text: [T8](#t8)
 
-### @shikijs/primitive 4.6.0
+### @shikijs/primitive 4.6.1
 
 - License: MIT
 - Author: Anthony Fu
 - Homepage: https://github.com/shikijs/shiki#readme
 - License text: [T8](#t8)
 
-### @shikijs/themes 4.6.0
+### @shikijs/themes 4.6.1
 
 - License: MIT
 - Author: Anthony Fu
 - Homepage: https://github.com/shikijs/shiki#readme
 - License text: [T8](#t8)
 
-### @shikijs/types 4.6.0
+### @shikijs/types 4.6.1
 
 - License: MIT
 - Author: Anthony Fu
@@ -413,7 +413,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-scale-chromatic
 - License text: [T10](#t10)
 
-### @types/d3-selection 3.0.12
+### @types/d3-selection 3.0.14
 
 - License: MIT
 - Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-selection
@@ -461,7 +461,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/geojson
 - License text: [T10](#t10)
 
-### @types/hast 3.0.4, 3.0.5
+### @types/hast 3.0.5
 
 - License: MIT
 - Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/hast
@@ -503,7 +503,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/unist
 - License text: [T10](#t10)
 
-### @ungap/structured-clone 1.3.2
+### @ungap/structured-clone 1.4.0
 
 - License: ISC
 - Author: Andrea Giammarchi
@@ -882,14 +882,14 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/wooorm/devlop#readme
 - License text: [T24](#t24)
 
-### dompurify 3.5.0
+### dompurify 3.5.1
 
 - License: (MPL-2.0 OR Apache-2.0)
 - Author: Dr.-Ing. Mario Heiderich, Cure53
 - Homepage: https://github.com/cure53/DOMPurify
 - License text: [T67](#t67), [T96](#t96)
 
-### elkjs 0.12.1
+### elkjs 0.12.2
 
 - License: EPL-2.0 OR GPL-3.0-or-later
 - Author: Ulf Rüegg
@@ -923,7 +923,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/pshihn/hachure-fill#readme
 - License text: [T27](#t27)
 
-### hast-util-to-html 9.0.6
+### hast-util-to-html 9.0.7
 
 - License: MIT
 - Author: Titus Wormer
@@ -1063,12 +1063,12 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://marked.js.org
 - License text: [T43](#t43)
 
-### mdast-util-to-hast 13.2.1
+### mdast-util-to-hast 13.2.2
 
 - License: MIT
 - Author: Titus Wormer
 - Homepage: https://github.com/syntax-tree/mdast-util-to-hast#readme
-- License text: [T13](#t13)
+- License text: [T28](#t28)
 
 ### mdurl 2.0.0, 2.1.0
 
@@ -1076,7 +1076,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/markdown-it/mdurl#readme
 - License text: [T44](#t44)
 
-### mermaid 12.3.0
+### mermaid 12.4.1
 
 - License: MIT
 - Author: Knut Sveidqvist
@@ -1111,7 +1111,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/micromark/micromark/tree/main#readme
 - License text: [T28](#t28)
 
-### micromark-util-types 2.0.2
+### micromark-util-types 2.0.3
 
 - License: MIT
 - Author: Titus Wormer
@@ -1139,11 +1139,11 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/slevithan/oniguruma-to-es#readme
 - License text: [T48](#t48)
 
-### package-manager-detector 1.9.0
+### package-manager-detector 1.10.0
 
 - License: MIT
 - Author: Anthony Fu
-- Homepage: https://github.com/antfu-collective/package-manager-detector#readme
+- Homepage: https://github.com/made-in-common/package-manager-detector#readme
 - License text: [T49](#t49)
 
 ### path-data-parser 0.1.0
@@ -1174,7 +1174,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/pshihn/points-on-path#readme
 - License text: [T51](#t51)
 
-### postcss 8.5.33
+### postcss 8.5.35
 
 - License: MIT
 - Author: Andrey Sitnik
@@ -1274,7 +1274,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://react.dev/
 - License text: [T55](#t55)
 
-### shiki 4.6.0
+### shiki 4.6.1
 
 - License: MIT
 - Author: Pine Wu
@@ -1288,7 +1288,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/squirrelchat/smol-toml#readme
 - License text: [T94](#t94)
 
-### source-map-js 1.2.4
+### source-map-js 1.3.0
 
 - License: BSD-3-Clause
 - Author: Valentin 7rulnik Semirulnik
@@ -1302,33 +1302,33 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/wooorm/space-separated-tokens#readme
 - License text: [T13](#t13)
 
-### stringify-entities 4.0.4
+### stringify-entities 4.0.5
 
 - License: MIT
 - Author: Titus Wormer
 - Homepage: https://github.com/wooorm/stringify-entities#readme
-- License text: [T60](#t60)
+- License text: [T54](#t54)
 
 ### stylis 4.4.0
 
 - License: MIT
 - Author: Sultan Tarimo
 - Homepage: https://github.com/thysultan/stylis.js
-- License text: [T61](#t61)
+- License text: [T60](#t60)
 
-### tinyexec 1.4.0
+### tinyexec 1.5.1
 
 - License: MIT
 - Author: James Garbutt
 - Homepage: https://github.com/tinylibs/tinyexec#readme
-- License text: [T62](#t62)
+- License text: [T61](#t61)
 
 ### trim-lines 3.0.1
 
 - License: MIT
 - Author: Titus Wormer
 - Homepage: https://github.com/wooorm/trim-lines#readme
-- License text: [T60](#t60)
+- License text: [T62](#t62)
 
 ### ts-dedent 2.3.0
 
@@ -1364,19 +1364,19 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/syntax-tree/unist-util-stringify-position#readme
 - License text: [T13](#t13)
 
-### unist-util-visit 5.1.0
+### unist-util-visit 5.2.0
 
 - License: MIT
 - Author: Titus Wormer
 - Homepage: https://github.com/syntax-tree/unist-util-visit#readme
-- License text: [T12](#t12)
+- License text: [T28](#t28)
 
-### unist-util-visit-parents 6.0.2
+### unist-util-visit-parents 6.1.0
 
 - License: MIT
 - Author: Titus Wormer
 - Homepage: https://github.com/syntax-tree/unist-util-visit-parents#readme
-- License text: [T13](#t13)
+- License text: [T28](#t28)
 
 ### util-deprecate 1.0.2
 
@@ -1392,7 +1392,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/vfile/vfile#readme
 - License text: [T66](#t66)
 
-### vfile-message 4.0.3
+### vfile-message 4.0.4
 
 - License: MIT
 - Author: Titus Wormer
@@ -3661,21 +3661,21 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Repository: https://github.com/dtolnay/semver
 - License text: [T110](#t110), [T104](#t104)
 
-### serde 1.0.229
+### serde 1.0.230
 
 - License: MIT OR Apache-2.0
 - Authors: Erick Tryzelaar <erick.tryzelaar@gmail.com>, David Tolnay <dtolnay@gmail.com>
 - Repository: https://github.com/serde-rs/serde
 - License text: [T110](#t110), [T104](#t104)
 
-### serde_core 1.0.229
+### serde_core 1.0.230
 
 - License: MIT OR Apache-2.0
 - Authors: Erick Tryzelaar <erick.tryzelaar@gmail.com>, David Tolnay <dtolnay@gmail.com>
 - Repository: https://github.com/serde-rs/serde
 - License text: [T110](#t110), [T104](#t104)
 
-### serde_derive 1.0.229
+### serde_derive 1.0.230
 
 - License: MIT OR Apache-2.0
 - Authors: Erick Tryzelaar <erick.tryzelaar@gmail.com>, David Tolnay <dtolnay@gmail.com>
@@ -6789,33 +6789,6 @@ SOFTWARE.
 ### T60
 
 ```text
-(The MIT License)
-
-Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com>
-
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of this software and associated documentation files (the
-'Software'), to deal in the Software without restriction, including
-without limitation the rights to use, copy, modify, merge, publish,
-distribute, sublicense, and/or sell copies of the Software, and to
-permit persons to whom the Software is furnished to do so, subject to
-the following conditions:
-
-The above copyright notice and this permission notice shall be
-included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
-TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
-SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
-### T61
-
-```text
 MIT License
 
 Copyright (c) 2016-present Sultan Tarimo
@@ -6839,7 +6812,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T62
+### T61
 
 ```text
 MIT License
@@ -6863,6 +6836,33 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+### T62
+
+```text
+(The MIT License)
+
+Copyright (c) 2015 Titus Wormer <mailto:tituswormer@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+'Software'), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 ### T63
