@@ -94,7 +94,11 @@ Where the Store version keeps its settings depends on whether the `.exe` or
   window with the app's chrome hidden (`Shift+Cmd/Ctrl+Enter`); `F` switches
   between the two while presenting, a click advances, and `Esc` leaves. `L`
   turns a laser pointer on and off while presenting — a red dot that follows the
-  mouse with a short fading trail, longer while Shift is held. Slides
+  mouse with a short fading trail, longer while Shift is held. Dragging over the
+  slide while presenting highlights that part — it stays as it is inside an
+  orange frame while the rest is dimmed — until a click outside the frame or
+  `Esc`; moving to another slide, resizing the window and `F` take it away too,
+  and a link inside the frame still opens. Slides
   are drawn with the theme the deck names — mallow's own theme (`default`), in
   your colour family, [kinari](#slide-themes) (`theme: kinari`), or a theme from
   your [slide theme folder](#slide-themes) — and a deck that names none is drawn with

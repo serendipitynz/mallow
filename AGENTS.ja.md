@@ -87,6 +87,13 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   LaserPointer（発表中のレーザーポインター、TASK-51.3。`<body>` から、`transform` で
   動かす点と canvas の軌跡として描くので、**動かしても何も再レンダリングせず、
   スライドの DOM にも触れない**。軌跡の計算は `lib/laser`）、
+  SlideHighlight（発表中のスライドで、発表者がドラッグして囲んだ部分の強調、
+  TASK-80。枠と暗転を 1 つの要素で、`.deck-presentation` の中のスライドの隣に描くので、
+  **ドラッグしても何も再レンダリングせず、スライドの DOM にも触れない**。エンジンは
+  ドラッグの後にも click を送り、それがスライドを進めてしまうため、発表中の click を
+  キャプチャ段階で受け、強調に属するものをそこで止める。`selectstart` と `dragstart` は
+  発表の間ずっと止める。Escape では `DeckView` がまずこれに尋ねる。押下・移動・
+  クリックの意味は `lib/slide-highlight`）、
   SlideMediaOverlay（スライドのリンク先の画像・動画をスライドの上に重ねて開く、
   TASK-76。`<body>` からレーザーポインターの下に描く。ウィンドウの keydown を
   キャプチャ段階で聞き、受け持つキーを preventDefault する。`DeckView` のリスナーは
@@ -124,7 +131,8 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   描画が書いて読み戻す印。純粋関数で、ビューとステータスバーが描画器を読み込まずに
   読めるよう `deck` から分けてある。TASK-76）、
   `slide-nav`（キーでスライドがどこへ動くか）、`laser`（レーザーポインターの
-  キーと軌跡の寿命。純粋関数）、`present`（発表の
+  キーと軌跡の寿命。純粋関数）、`slide-highlight`（発表中のスライドでの押下がいつ
+  ドラッグになるか、描く矩形、クリックがスライドと強調のどちらのものか。純粋関数）、`present`（発表の
   コードとウィンドウの発表者）、`code-side`（スライドのコードブロックを Shiki のどちらの
   トークンで描くか。算出色から読んだ、ブロックが載る地の側。decision-19 の改訂）、
   `shiki`（ハイライタ singleton、文書ごとに読み込む文法 +
@@ -1939,7 +1947,8 @@ Comments と Functions の規約は機械的に検査されない。コメント
   `explorer-width`・
   `visit-history`・
   `history-nav`・
-  `slide-themes`（既定のテーマのフォールバック）・
+  `slide-highlight`（ドラッグとクリックの区別、ドラッグ自身の click がスライドに届かないこと、
+  枠の各辺の内外）・`slide-themes`（既定のテーマのフォールバック）・
   `slide-theme-css`（`@theme` と `@size`、予約名と重複した名前、`url()` をテーマの
   ディレクトリから解決する走査）・
   `kinari`（decision-19 §7 がリリースから取るもの、通知が名指す版）・
