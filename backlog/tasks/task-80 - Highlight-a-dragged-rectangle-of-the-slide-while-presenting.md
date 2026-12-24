@@ -4,7 +4,7 @@ title: Highlight a dragged rectangle of the slide while presenting
 status: In Review
 assignee: []
 created_date: '2026-12-24T21:14:18Z'
-updated_date: '2026-12-24T21:37:05Z'
+updated_date: '2026-12-24T22:35:00Z'
 labels:
   - feature
 dependencies:
@@ -42,7 +42,7 @@ The owner asked for this on 2026-12-25 with a mock-up: a deck presented in the w
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 During a presentation, full-screen and in the window, dragging with the primary button draws a rectangle over the slide; what is inside keeps its look within a frame and what is outside is dimmed
+- [x] #1 During a presentation, full-screen and in the window, dragging with the primary button draws a rectangle over the slide; what is inside keeps its look within a frame and what is outside is dimmed
 - [x] #2 A click outside the frame fades the highlight out and does not advance the slide
 - [x] #3 The release that ends a drag does not advance the slide, and a click without a drag still advances it or opens the link under it as before
 - [x] #4 Dragging selects no text and starts no native drag of a link or an image
@@ -83,7 +83,16 @@ DeckView を Tauri のモックで動かすハーネスに、マウスイベン�
 - Blink（内蔵ブラウザー）: リンクと本文からのドラッグ、枠内リンク、枠外クリック、次へ進むクリック、暗いスライド。
 - 単体テスト: `slide-highlight.test.ts`。mutator は 48 件中 47 件を検出し、残り 1 件（押下なしの click）にはテストを足した。
 
+## 実機での確認（2026-12-25、5e34410 の `--debug --no-bundle` ビルド）
+
+- Windows 11（WebView2）: ウィンドウと全画面の両方で OK。枠の表示と暗転、枠の内外のクリック、6px のずれ、リンクと画像からのドラッグ、枠内リンク、Esc 2 回、スライド移動、F、レーザー併用、ウィンドウ外での解放を、CDP から送った入力で確かめた。選択文字列は空、枠の表示中のスライドの DOM の変更は 0 件。実マウスでは、ドラッグと枠外クリックでの解除を両方の表示で、次へ進むクリックをウィンドウ表示で確かめた。
+- Linux（Ubuntu 24.04、VMware）: ユーザーが実マウスで確認し OK。本文・リンク・画像からのドラッグ、枠の外のクリック、次へ進むクリック、枠内リンク、Esc 2 回、→ と F、暗いスライドとレーザー。枠はドラッグ中に出るので、pointermove の `buttons` は押下中に届いている。
+
+確認中に見つけた、この変更の前からある挙動（未対応）:
+- 全画面の発表でもメニューバーが画面の上端に残る（Windows と Linux）。
+- スライドをクリックしたあとにキーを押すと、`.deck__stage`（`tabIndex={-1}`）にフォーカスリングが出る（Windows で確認）。
+
 ## 残り
 
-- AC #1 は全画面での表示、AC #9 は 3 OS の実機が未確認。Linux では pointermove の `buttons` が押下中に 1 になることも見る（0 だと枠が出ない）。
+- AC #9 は macOS の実機（mallow 本体）での確認だけが残っている。
 <!-- SECTION:NOTES:END -->
