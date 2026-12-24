@@ -102,6 +102,14 @@ describe('a drag', () => {
     expect(clickAt(gesture, 900, 500)).toBe('clear');
   });
 
+  it('gives way to a tap, which is pressed and released at once and draws nothing', () => {
+    const gesture = highlighted();
+    gesture.press({ x: 900, y: 500 });
+    gesture.release();
+    expect(gesture.move({ x: 700, y: 300 }, VIEW)).toBeNull();
+    expect(gesture.click({ x: 900, y: 500 }, false)).toBe('clear');
+  });
+
   it('replaces the highlight that is up', () => {
     const gesture = highlighted();
     gesture.press({ x: 500, y: 300 });

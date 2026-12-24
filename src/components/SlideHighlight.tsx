@@ -63,10 +63,15 @@ export function SlideHighlight({
       return;
     }
     const onDown = (event: PointerEvent) => {
-      /* Not a touch: the engine takes a finger's drag as a pan and cancels it
-         partway through. */
-      if (event.button === 0 && event.pointerType !== 'touch') {
-        gesture.press({ x: event.clientX, y: event.clientY });
+      if (event.button !== 0) {
+        return;
+      }
+      gesture.press({ x: event.clientX, y: event.clientY });
+      /* A touch draws nothing, since the engine takes a finger's drag as a pan
+         and cancels it partway through. It is still a press: a tap after a mouse
+         drag would otherwise be taken for that drag's own click. */
+      if (event.pointerType === 'touch') {
+        gesture.release();
       }
     };
     const onMove = (event: PointerEvent) => {
