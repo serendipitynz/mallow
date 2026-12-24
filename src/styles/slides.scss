@@ -129,6 +129,44 @@
   cursor: none !important;
 }
 
+// The highlighted part of a presented slide (TASK-80). Inside the presentation,
+// above the slide, so its position, its hint and the laser pointer stay over the
+// dimming. `will-change` gives it a layer of its own, so following a drag does
+// not repaint the slide under it.
+.slide-highlight {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  will-change: opacity;
+
+  &[data-state='shown'] {
+    opacity: 1;
+  }
+
+  &[data-state='leaving'] {
+    transition: opacity 200ms ease-out;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
+
+// The dimming is the frame's own second shadow, so the two share one rounded
+// edge. The orange keeps 3:1 against a white slide inside it and against a black
+// one on both sides, and the slide's colours are the deck's, so it follows no
+// palette.
+.slide-highlight__frame {
+  position: absolute;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 var(--highlight-frame) #e8590c,
+    0 0 0 200vmax rgb(0 0 0 / 0.6);
+}
+
 // The keys a presentation answers to, shown as it starts and faded out. Over the
 // slide and on the black letterbox alike, so it carries its own dark ground.
 .deck-presentation__hint {
