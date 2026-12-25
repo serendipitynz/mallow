@@ -120,10 +120,18 @@ export function DeckView({
   const go = (next: number) => onIndex(clampSlide(next, countRef.current));
 
   const { exporting, onExportReady } = useDeckExport(deck, presenting !== null);
-  usePresentationWindow(presenting, onPresentEnd, onPresentPlace);
+  usePresentationWindow(presenting, onPresentEnd);
   const { laser, toggleLaser, lastPointer } = useLaser(presenting !== null);
   const { media, openMedia, closeMedia } = useSlideMedia(deck, current, presenting !== null);
   const highlightRef = useRef<SlideHighlightHandle>(null);
+
+  /* The window's own button on macOS takes it out of full screen without asking
+     the presentation (`full_screen.rs`), which goes on in the window as after `F`. */
+  useWindowEvent('window:left-full-screen', () => {
+    if (presenting === 'fullscreen') {
+      onPresentPlace('window');
+    }
+  });
 
   /* One listener for both layouts. Outside a presentation a key typed into a
      field, or Space on a button (which presses it), is left where it was going;
@@ -406,11 +414,7 @@ function useDeckExport(deck: DeckResult | null, presenting: boolean) {
  *  opening, by the view going away, or by the file changing under it. The rest
  *  of the app is made inert meanwhile, so the focus cannot wander behind the
  *  presentation. */
-function usePresentationWindow(
-  presenting: PresentPlace | null,
-  onPresentEnd: () => void,
-  onPresentPlace: (place: PresentPlace) => void,
-): void {
+function usePresentationWindow(presenting: PresentPlace | null, onPresentEnd: () => void): void {
   const placeRef = useRef(presenting);
   placeRef.current = presenting;
   const active = presenting !== null;
@@ -467,14 +471,6 @@ function usePresentationWindow(
       .setFullscreen(presenting === 'fullscreen')
       .catch((e) => console.error('Failed to change full screen', e));
   }, [presenting]);
-
-  /* The window's own button on macOS takes it out of full screen without asking
-     the presentation (`full_screen.rs`), which goes on in the window as after `F`. */
-  useWindowEvent('window:left-full-screen', () => {
-    if (presenting === 'fullscreen') {
-      onPresentPlace('window');
-    }
-  });
 }
 
 /** The slide media overlay's state (TASK-76). It closes when what it was opened
