@@ -44,6 +44,7 @@ macro_rules! app_handler {
             pdf::write_window_pdf,
             window::open_window,
             window::take_window_init,
+            window::set_presentation_window,
             open_recent::choose_recent,
             recent::record_recent,
             recent::list_recent,
@@ -160,6 +161,11 @@ pub fn run() {
                 menu::apply_focused_gates(window.app_handle());
             }
             _ => {}
+        })
+        .on_page_load(|webview, payload| {
+            if payload.event() == tauri::webview::PageLoadEvent::Started {
+                window::restore_menu_bar(&webview.window());
+            }
         })
         // **Every menu event resolves its own target.** `MenuEvent` carries only
         // the item id (muda-0.20.0 `src/menu_event.rs:13-16`), and this used to

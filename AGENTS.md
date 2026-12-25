@@ -303,6 +303,16 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   TASK-12.7's restore path, which supplies one; `create_window` is the plain
   function that path calls, since it has no spawning window. See the gotcha below
   for the slot reuse, the take-once handover and the cascade rule.
+  `set_presentation_window` changes the calling window's full screen and its menu
+  bar for a deck's presentation (TASK-81): on Windows and Linux the bar belongs to
+  the window and stays along the top of a full-screen one unless it is hidden,
+  and on macOS hiding it does nothing. **Both change in one command** so that they
+  land a frame apart; measured on Windows, the page still sees one 17ms frame with
+  only the bar changed. **`restore_menu_bar` shows the bar again whenever a page
+  starts loading**, because F5 reloads the page on WebView2 and a reload runs none
+  of the presentation's cleanup — without it the window was left full-screen with
+  no menu. While the bar is hidden `Ctrl+O` is the one accelerator the page has no
+  handler for, and it is left that way: a presentation opens no folder.
 - `recent.rs` — `record_recent` / `list_recent` / `clear_recent`, which own
   `recentFolders` in settings.json (newest first, capped at 10, folder paths
   only) through tauri-plugin-store's Rust API. **Rust owns the list because
