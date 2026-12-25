@@ -3,6 +3,7 @@ use tauri::Manager;
 mod cli;
 mod commands;
 mod editors;
+mod full_screen;
 mod handover;
 mod menu;
 mod menu_text;
@@ -175,6 +176,8 @@ pub fn run() {
             menu::init(app.handle())?;
             #[cfg(not(unattended))]
             side_buttons::init(app.handle());
+            #[cfg(not(unattended))]
+            full_screen::init(app.handle());
 
             // **Every window is created here, restored or not.** The configured
             // window carries `"create": false`, so tauri creates none of its own
