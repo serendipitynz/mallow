@@ -22,6 +22,12 @@ export function setWindowTitle(title: string): void {
     .catch((e) => console.error('setTitle failed', e));
 }
 
+/** Change this window's full screen and its menu bar together, for a deck's
+ *  presentation. The bar is the application's on macOS, where it is left alone. */
+export function setPresentationWindow(fullscreen: boolean, menuBar: boolean): Promise<void> {
+  return invoke<void>('set_presentation_window', { fullscreen, menuBar });
+}
+
 /** List the immediate children of a directory (directories + supported files). */
 export function readDirTree(path: string): Promise<FileEntry[]> {
   return invoke<FileEntry[]>('read_dir_tree', { path });

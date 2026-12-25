@@ -18,6 +18,7 @@ import { clampSlide, slideStepForKey, stepSlide } from '../lib/slide-nav';
 import { applySvgFixes } from '../lib/slide-svg';
 import { getSlideThemes, reloadSlideThemes, subscribeSlideThemes } from '../lib/slide-theme-folder';
 import { MALLOW_THEME } from '../lib/slide-themes';
+import { setPresentationWindow } from '../lib/tauri';
 import { onColorChoiceChange, onThemeChange } from '../lib/theme';
 import { DeckPrint } from './DeckPrint';
 import { ChevronLeftIcon, ChevronRightIcon } from './icons';
@@ -402,9 +403,10 @@ function useDeckExport(deck: DeckResult | null, presenting: boolean) {
 /** Puts the window in the place a presentation asks for, follows it when the
  *  place changes mid-presentation (`F`, or the other present chord), and puts
  *  the window back as it was when the presentation ends — by Escape, by a modal
- *  opening, by the view going away, or by the file changing under it. The rest
- *  of the app is made inert meanwhile, so the focus cannot wander behind the
- *  presentation. */
+ *  opening, by the view going away, or by the file changing under it. The menu
+ *  bar is hidden for as long as the presentation is full-screen, in a window the
+ *  reader had already made full-screen too. The rest of the app is made inert
+ *  meanwhile, so the focus cannot wander behind the presentation. */
 function usePresentationWindow(presenting: PresentPlace | null, onPresentEnd: () => void): void {
   const placeRef = useRef(presenting);
   placeRef.current = presenting;
@@ -423,18 +425,17 @@ function usePresentationWindow(presenting: PresentPlace | null, onPresentEnd: ()
       root?.removeAttribute('inert');
       onPresentEnd();
     });
-    const win = getCurrentWindow();
     let ended = false;
     let restoreTo: boolean | null = null;
-    void win
+    void getCurrentWindow()
       .isFullscreen()
       .then((was) => {
         if (ended) {
           return;
         }
         restoreTo = was;
-        if (placeRef.current === 'fullscreen' && !was) {
-          return win.setFullscreen(true);
+        if (placeRef.current === 'fullscreen') {
+          return setPresentationWindow(true, false);
         }
       })
       .catch((e) => console.error('Failed to enter full screen', e));
@@ -443,7 +444,7 @@ function usePresentationWindow(presenting: PresentPlace | null, onPresentEnd: ()
       stopListening();
       root?.removeAttribute('inert');
       if (restoreTo !== null) {
-        void win.setFullscreen(restoreTo).catch((e) => console.error('Failed to restore the window', e));
+        void setPresentationWindow(restoreTo, true).catch((e) => console.error('Failed to restore the window', e));
       }
     };
   }, [active, onPresentEnd]);
@@ -458,9 +459,8 @@ function usePresentationWindow(presenting: PresentPlace | null, onPresentEnd: ()
     if (presenting === null || previous === null || previous === presenting) {
       return;
     }
-    void getCurrentWindow()
-      .setFullscreen(presenting === 'fullscreen')
-      .catch((e) => console.error('Failed to change full screen', e));
+    const fullscreen = presenting === 'fullscreen';
+    void setPresentationWindow(fullscreen, !fullscreen).catch((e) => console.error('Failed to change full screen', e));
   }, [presenting]);
 }
 

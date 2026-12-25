@@ -270,6 +270,29 @@ pub fn take_window_init(window: Window, state: State<WindowInitRegistry>) -> Res
     state.take(window.label())
 }
 
+/// Put the calling window in or out of full screen, with its menu bar shown or
+/// not, for a deck's presentation. On Windows and Linux the bar belongs to the
+/// window and stays along the top of a full-screen one unless it is hidden; on
+/// macOS hiding and showing it do nothing.
+///
+/// **One command and not `async`, so that both change in one turn of the main
+/// thread.** The page still sees a size for each, but a frame apart rather than
+/// the round trip apart that two requests would leave between them.
+#[tauri::command]
+pub fn set_presentation_window(fullscreen: bool, menu_bar: bool, window: Window) -> Result<(), String> {
+    if menu_bar { window.show_menu() } else { window.hide_menu() }.map_err(|e| e.to_string())?;
+    window.set_fullscreen(fullscreen).map_err(|e| e.to_string())
+}
+
+/// Bring back the menu bar of a window whose page is loading. A reload in the
+/// middle of a full-screen presentation — F5, which WebView2 answers to — runs
+/// none of the page's cleanup, and the window would be left with no menu.
+pub fn restore_menu_bar(window: &Window) {
+    if let Err(e) = window.show_menu() {
+        eprintln!("mallow: the menu bar of {} could not be shown ({e})", window.label());
+    }
+}
+
 /// Drop a destroyed window's undelivered entry, so a window that never reached
 /// its mount does not hold its slot for the rest of the session. Registered
 /// app-level in `lib.rs` beside the watch cleanup, for the same reason.
