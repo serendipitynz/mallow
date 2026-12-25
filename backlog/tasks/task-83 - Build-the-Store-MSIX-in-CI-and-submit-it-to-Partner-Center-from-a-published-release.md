@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-25T10:02:34Z'
+updated_date: '2026-12-25T10:19:19Z'
 labels:
   - chore
 dependencies: []
@@ -86,3 +87,18 @@ Each Store release is made by hand today: check out the tag on a Windows machine
 - [ ] #7 The four open questions for the first run are answered from a draft submission and recorded
 - [ ] #8 AGENTS.md and AGENTS.ja.md describe the Store release steps, including the ones left to the owner
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## v1.3.0 の手動申請で分かったこと (2026-12-25)
+
+v1.3.0 のパッケージを Partner Center に手動でアップロードし、審査に申請した。申請時の値はオーナーの報告による。
+
+- `runFullTrust` の理由: TASK-64 に記録した v1.0.0 の文章 (458 文字) と完全に一致した。
+- 公開方法: 手動。v1.0.0 の申請と同じ。
+
+どちらも、Partner Center の画面で更新を申請したときの値である。API で作った提出にも引き継がれるかは、まだ確かめていない。初回の `--noCommit` の下書きで、この 2 つの値と比べる。
+
+「このバージョンの最新情報」は日英の文章を手で書いた。GitHub のリリースノートは PR の一覧なので、そのままでは使えない。macOS だけの修正 (TASK-82) は、Store 版には関係がないため省いた。自動化するときも、Windows の利用者向けの文章を別に用意する必要がある。
+<!-- SECTION:NOTES:END -->
