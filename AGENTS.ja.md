@@ -257,6 +257,15 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   `label` は TASK-12.7 の復元経路だけが渡す。その経路には呼び出し元のウィンドウが
   無いので、素の関数 `create_window` を呼ぶ。スロットの再利用・1 回だけの受け渡し・
   ずらし規則は下の gotcha にある。
+  `set_presentation_window` は、デッキの発表のために、呼んだウィンドウの全画面と
+  メニューバーを変える（TASK-81）。Windows と Linux ではバーがウィンドウのもので、
+  隠さない限り全画面でも上端に残る。macOS では隠しても何も起きない。
+  **2 つを 1 つのコマンドで変える**のは、変化を 1 フレームの差に収めるため。Windows での
+  実測では、バーだけが変わった 17ms のフレームが 1 つ残る。**`restore_menu_bar` は
+  ページの読み込みが始まるたびにバーを出し直す**。WebView2 では F5 でページが
+  再読み込みされ、発表の後始末が走らないため、これが無いとウィンドウが全画面のまま
+  メニューを失った。バーを隠している間、ページ側に処理が無いアクセラレータは `Ctrl+O`
+  だけで、発表中にフォルダを開くことは無いのでそのままにしている。
 - `recent.rs` — `record_recent` / `list_recent` / `clear_recent`。settings.json の
   `recentFolders`（新しい順・上限 10・フォルダのパスのみ）を tauri-plugin-store の
   Rust API 経由で所有する。**Rust が持つのは、記録が read-modify-write だから** —
