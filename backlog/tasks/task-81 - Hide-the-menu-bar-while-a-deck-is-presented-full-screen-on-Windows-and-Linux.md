@@ -4,7 +4,7 @@ title: Hide the menu bar while a deck is presented full-screen on Windows and Li
 status: In Review
 assignee: []
 created_date: '2026-12-24T22:38:32Z'
-updated_date: '2026-12-25T04:36:00Z'
+updated_date: '2026-12-25T05:43:47Z'
 labels:
   - bug
 dependencies:
@@ -43,11 +43,11 @@ On Windows and Linux, a deck presented full-screen keeps the native menu bar (Fi
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 On Windows and Linux, a full-screen presentation shows no menu bar and the presentation covers the whole screen
-- [ ] #2 The menu bar is back after every way a full-screen presentation ends: Escape, `F` to the window, a modal opening, and the view or the file going away
-- [ ] #3 With two windows open, only the presenting window's menu bar is hidden
-- [ ] #4 A presentation in the window, a window full-screen without presenting, and macOS behave as before
-- [ ] #5 Checked on Windows and Linux in a real build
+- [x] #1 On Windows and Linux, a full-screen presentation shows no menu bar and the presentation covers the whole screen
+- [x] #2 The menu bar is back after every way a full-screen presentation ends: Escape, `F` to the window, a modal opening, and the view or the file going away
+- [x] #3 With two windows open, only the presenting window's menu bar is hidden
+- [x] #4 A presentation in the window, a window full-screen without presenting, and macOS behave as before
+- [x] #5 Checked on Windows and Linux in a real build
 - [x] #6 After a click on the slide, pressing a key draws no focus ring around the slide, in the Slides view and in a presentation, and the slide keys still work after that click
 - [x] #7 A link on a slide and the previous / next buttons keep their focus ring when reached with Tab
 <!-- AC:END -->
@@ -101,7 +101,7 @@ CDP でキーとクリックを送り、Win32 の GetMenu とウィンドウの�
 
 確認中に見つけた以前からの不具合（`main` でも同じ。この PR では直さない）: macOS で発表中に F で全画面からウィンドウに戻すと、スライドをクリックするまでキーがページに届かず、Esc でも発表が終わらない。
 
-## 残り
+## Linux の確認（2026-12-25、Ubuntu の実機）
 
-- AC #1〜#5 の Linux の実機確認。Linux 用のビルドがコンパイルできることだけは WSL で確かめた。
+AC #1〜#5 の操作を担当者が手で行い、問題は無かった。隠れている間のアクセラレータ（Ctrl+O）と、フォーカスリングの結果は報告に含まれていないので、Linux では未記録のまま。
 <!-- SECTION:NOTES:END -->
