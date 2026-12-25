@@ -4,7 +4,7 @@ title: Keep the keys on the page after a window leaves full screen on macOS
 status: In Review
 assignee: []
 created_date: '2026-12-25T05:13:51Z'
-updated_date: '2026-12-25T05:58:03Z'
+updated_date: '2026-12-25T08:49:00Z'
 labels:
   - bug
 dependencies:
@@ -80,4 +80,15 @@ TASK-81 のブランチ（PR #175）と合わせた診断なしのビルドで�
 
 - 全画面のアニメーションの途中に押したキーは落ちることがある。設定を開いて 0.5 秒後の Escape で起き、修正を無効にしたビルドでも同じ。マシンの負荷が高くアニメーションが延びたときに目立った。
 - Windows と Linux の実機では確かめていない。どちらも `init` は何もせず、`window:left-full-screen` も送られない。
+
+## Windows の確認（2026-12-25、Windows 11 Home 10.0.26300 の実機、AC #5 の Windows 分）
+
+PR #176 をマージした `0cfc739` のフロントエンド同梱のデバッグビルドで、`scripts/paper/print-slides.md` を開いて確かめた。OS のキー入力（`keybd_event`）を送り、途中でクリックはしていない。画面の目視ではなく、キーごとにウィンドウの大きさ、発表中かどうか、スライド番号、設定の表示を読み取って判定した。どれも期待どおりだったので、直前のコミット `a1a430b` とは比べていない。
+- 全画面の発表から `F` でウィンドウに出したあと、→ と ← でスライドが動き、1 回の `F` で全画面に戻り、Escape で発表が終わる。
+- 全画面の発表を Escape で終えたあと、元の位置と大きさに戻り、← が効く。
+- 全画面の発表中に設定を開く（Ctrl+,）と全画面を抜け、Escape で設定を閉じたあと → が効く。
+- ウィンドウで始めた発表（Ctrl+Shift+Enter）を `F` で全画面、ウィンドウと変え、Escape で終わる。
+- 全画面で `F` を約 80ms 間隔で 4 回押すと全画面のままで、→ と Escape が効く。
+
+Linux は未確認なので、AC #5 は未完了のまま。
 <!-- SECTION:NOTES:END -->
