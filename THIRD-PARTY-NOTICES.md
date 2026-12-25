@@ -1187,7 +1187,7 @@ entry gives. None is used under a strong copyleft license (no GPL / LGPL / AGPL)
 - Homepage: https://github.com/csstools/postcss-plugins/tree/main/plugins/postcss-nesting#readme
 - License text: [T68](#t68)
 
-### postcss-selector-parser 7.1.7
+### postcss-selector-parser 7.2.1
 
 - License: MIT
 - Homepage: https://github.com/postcss/postcss-selector-parser
