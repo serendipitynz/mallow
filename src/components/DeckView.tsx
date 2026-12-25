@@ -24,6 +24,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from './icons';
 import { LaserPointer, type PointerSpot } from './LaserPointer';
 import { isModalOpen, onModalOpening } from './Modal';
 import { Notice } from './Notice';
+import { SlideHighlight, type SlideHighlightHandle } from './SlideHighlight';
 import { type OpenSlideMedia, SlideMediaOverlay } from './SlideMediaOverlay';
 
 interface DeckViewProps {
@@ -121,6 +122,7 @@ export function DeckView({
   usePresentationWindow(presenting, onPresentEnd);
   const { laser, toggleLaser, lastPointer } = useLaser(presenting !== null);
   const { media, openMedia, closeMedia } = useSlideMedia(deck, current, presenting !== null);
+  const highlightRef = useRef<SlideHighlightHandle>(null);
 
   /* One listener for both layouts. Outside a presentation a key typed into a
      field, or Space on a button (which presses it), is left where it was going;
@@ -134,7 +136,11 @@ export function DeckView({
       if (presenting !== null) {
         if (event.key === 'Escape') {
           event.preventDefault();
-          onPresentEnd();
+          /* A held Escape repeats, and the repeat would end the presentation the
+             first press only meant to take the highlight off. */
+          if (!event.repeat && !highlightRef.current?.dismiss()) {
+            onPresentEnd();
+          }
           return;
         }
         if (event.key.toLowerCase() === 'f' && !event.metaKey && !event.ctrlKey && !event.altKey) {
@@ -193,7 +199,10 @@ export function DeckView({
       {presenting === null
         ? stage
         : createPortal(
-            <div className={laser ? 'deck-presentation deck-presentation--laser' : 'deck-presentation'}>{stage}</div>,
+            <div className={laser ? 'deck-presentation deck-presentation--laser' : 'deck-presentation'}>
+              {stage}
+              <SlideHighlight ref={highlightRef} slide={slideHtml} place={presenting} />
+            </div>,
             document.body,
           )}
       <div className="deck__nav">
@@ -524,6 +533,7 @@ function PresentHint() {
     ['Esc', t('presentHintEnd')],
     ['F', t('presentHintPlace')],
     ['L', t('presentHintLaser')],
+    [t('presentHintDrag'), t('presentHintHighlight')],
   ];
   return (
     <div className="deck-presentation__hint" onAnimationEnd={() => setShown(false)}>

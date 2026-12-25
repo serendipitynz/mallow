@@ -93,6 +93,15 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   `<body>` as a dot moved by `transform` and a canvas trail, so **moving it
   re-renders nothing and never touches the slide's DOM**; its trail logic is
   `lib/laser`),
+  SlideHighlight (the part of a presented slide the presenter dragged a rectangle
+  over, TASK-80 — a frame and a dimming in one element, drawn inside
+  `.deck-presentation` beside the slide, so **a drag re-renders nothing and never
+  touches the slide's DOM**. It takes the presentation's clicks in the capture
+  phase and stops the ones that belong to the highlight, since the engine sends a
+  click after a drag too and that click would advance the slide; `selectstart` and
+  `dragstart` are refused for the length of the presentation. `DeckView` asks it
+  first on Escape. What a press, a move and a click mean is
+  `lib/slide-highlight`),
   SlideMediaOverlay (a slide's linked image or video over the slide, TASK-76 —
   drawn from `<body>` under the laser pointer; its window keydown listener runs
   in the capture phase and prevents what it takes, which is what keeps
@@ -139,7 +148,9 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   pure, apart from `deck` so the view and the status bar read it unloaded;
   TASK-76), `slide-nav`
   (where a key moves a slide), `laser` (the laser pointer's key and the life of
-  its trail — pure), `present` (the present chords and the window's
+  its trail — pure), `slide-highlight` (when a press on a presented slide is a
+  drag, the rectangle it draws, and whether a click is the slide's or the
+  highlight's — pure), `present` (the present chords and the window's
   presenter), `code-side` (which of Shiki's token sets a slide's code block is
   drawn with: the side of the ground it sits on, read from computed colours —
   decision-19's amendment), `shiki` (highlighter singleton, the grammars
@@ -2211,7 +2222,9 @@ hold rather than as an exhaustive style guide.
   a failed relaunch reported as installed), `menu-nav`, `context-menu`, `segmented-nav`, `tree-nav`,
   `tree-arrange` (each order, the absent creation time's place, and what the
   filter keeps of read, unread and open folders),
-  `explorer-width`, `visit-history`, `history-nav`, `slide-themes` (the
+  `explorer-width`, `visit-history`, `history-nav`, `slide-highlight` (a drag told
+  from a click, its own click never reaching the slide, and each side of the
+  frame), `slide-themes` (the
   default-theme fallback), `slide-theme-css` (`@theme` and `@size`, the reserved
   and conflicting names, the walk with `url()` against the theme's directory),
   `kinari` (what decision-19 §7 takes from the release, and the notice naming its
