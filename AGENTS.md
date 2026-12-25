@@ -272,6 +272,20 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS. **No Tailwind.**
   with no remapping driver, which was not measured. A no-op elsewhere, where the
   frontend handler is all there is. Costs `block2` as a direct dependency, which
   was already in the graph.
+- `full_screen.rs` — giving the keys back to the page when a macOS window leaves
+  full screen (TASK-82). **tao takes them**: on `windowDidExitFullScreen:` it
+  restores the style mask and hands the first responder to its own view, which
+  wry has replaced, so the window itself is left holding it and every key stops
+  there until a click. Measured 2026-12-25 on all of `F`, Escape, a modal and
+  the green button. A `NSWindowDidExitFullScreenNotification` observer focuses
+  the webview again, **two main-queue turns later**, since tao's restore is queued
+  from the same notification and the order of the two is not specified; and
+  through `Webview::set_focus`, not `WebviewWindow::set_focus`, which would bring
+  the window to the front. It also sends `window:left-full-screen`, because the
+  green button leaves without asking a presentation that still thinks it is
+  full-screen, and its next `F` did nothing. **It goes once the tao in
+  `Cargo.lock` carries tauri-apps/tao#1463**, except for that event. A no-op
+  elsewhere.
 - `open_recent.rs` — `recent_choice`, the pure function that says what choosing a
   recent folder does, and `act_on_recent` / `choose_recent`, which read the facts
   it takes and carry the answer out. **One decision behind two entries** — the
