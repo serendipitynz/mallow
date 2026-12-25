@@ -1,10 +1,10 @@
 ---
 id: TASK-81
 title: Hide the menu bar while a deck is presented full-screen on Windows and Linux
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-24T22:38:32Z'
-updated_date: '2026-12-25T05:43:47Z'
+updated_date: '2026-12-25T08:22:00Z'
 labels:
   - bug
 dependencies:
