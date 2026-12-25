@@ -1,10 +1,10 @@
 ---
 id: TASK-80
 title: Highlight a dragged rectangle of the slide while presenting
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-24T21:14:18Z'
-updated_date: '2026-12-24T22:35:00Z'
+updated_date: '2026-12-25T04:23:00Z'
 labels:
   - feature
 dependencies:
@@ -50,7 +50,7 @@ The owner asked for this on 2026-12-25 with a mock-up: a deck presented in the w
 - [x] #6 Drawing and clearing the highlight neither re-renders nor mutates the slide's DOM, and the laser pointer stays visible above it
 - [x] #7 The frame and the dimming can be told apart from the slide on both light and dark slides
 - [x] #8 The presentation's opening hint names the gesture in ja and en, and README, README.ja, AGENTS.md and AGENTS.ja.md describe it
-- [ ] #9 Checked on macOS, Windows and Linux
+- [x] #9 Checked on macOS, Windows and Linux
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -95,4 +95,6 @@ DeckView を Tauri のモックで動かすハーネスに、マウスイベン�
 ## 残り
 
 - AC #9 は macOS の実機（mallow 本体）での確認だけが残っている。
+
+macOS は、オーナーが 2026-12-25 に確認し OK（全画面の発表を含む）。これで 3 OS の確認がそろった。「残り」に書いた項目は無い。見つかった以前からの不具合 2 件は TASK-81 に移した。
 <!-- SECTION:NOTES:END -->
