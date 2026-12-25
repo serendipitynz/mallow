@@ -243,6 +243,18 @@ Tauri v2 (Rust) + Vite + React + TypeScript + SCSS。**Tailwind は不使用。*
   割り当てを変えていないマウス向けに残している（未計測）。他のプラットフォームでは何もせず、
   フロントエンドのハンドラだけが受け持つ。`block2` を直接依存に加えたが、もともと依存グラフに
   入っていたクレート。
+- `full_screen.rs` — macOS のウィンドウが全画面を抜けたとき、キー入力をページに戻す
+  （TASK-82）。**キーを奪うのは tao**: `windowDidExitFullScreen:` でスタイルマスクを戻した
+  あと first responder を自分のビューに渡すが、そのビューは wry が差し替え済みなので、
+  ウィンドウ自身が first responder のまま残り、クリックするまでキーがそこで止まる。
+  2026-12-25 に `F`・Escape・モーダル・緑のボタンのすべてで実測した。
+  `NSWindowDidExitFullScreenNotification` を受けて WebView にフォーカスを戻す。
+  **メインキューで 2 回あとに戻す**のは、tao の復元が同じ通知からキューに積まれ、
+  どちらが先かが決まっていないため。`WebviewWindow::set_focus` はウィンドウを前面に
+  出してしまうので、`Webview::set_focus` を使う。あわせて `window:left-full-screen` を送る。
+  緑のボタンは発表に断りなく全画面を抜けるので、発表側は全画面のつもりのままになり、
+  次の `F` が何も起こさなかった。**`Cargo.lock` の tao に tauri-apps/tao#1463 が入ったら、
+  このイベント以外は不要になる**。他のプラットフォームでは何もしない。
 - `open_recent.rs` — `recent_choice`（最近のフォルダを選んだとき何が起きるかを答える純関数）と、
   それが取る事実を読んで実行する `act_on_recent` / `choose_recent`。
   **決定は 1 つ、入口は 2 つ** — Open Recent サブメニューとアプリ内一覧は同じ問いを立て、

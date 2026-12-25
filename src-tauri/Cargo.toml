@@ -61,6 +61,10 @@ tauri-plugin-single-instance = "~2.5.5"
 # features: AppKit takes an event monitor as an Objective-C block, and `block2` is
 # what builds one. It was already in the graph through objc2-app-kit itself.
 #
+# Giving the keys back after full screen on macOS (TASK-82) costs three Foundation
+# features and no crate: the notification AppKit posts as a window leaves full
+# screen, and the main queue the answer waits on.
+#
 # `mallow --help` on Windows (TASK-62) costs two windows-sys features and no
 # crate: a GUI-subsystem binary has no console, and attaching to the parent's is
 # a Win32 console call.
@@ -89,7 +93,15 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
   "NSView",
   "NSWindow",
 ] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDictionary", "NSString", "NSURL"] }
+objc2-foundation = { version = "0.3", default-features = false, features = [
+  "std",
+  "block2",
+  "NSDictionary",
+  "NSNotification",
+  "NSOperation",
+  "NSString",
+  "NSURL",
+] }
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "WKWebView", "objc2-app-kit"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]

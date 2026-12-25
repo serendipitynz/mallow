@@ -3,6 +3,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { useWindowEvent } from '../hooks/useWindowEvent';
 import { markCodeSides } from '../lib/code-side';
 import type { DeckFeature, DeckResult } from '../lib/deck';
 import { type TFn, useT } from '../lib/i18n';
@@ -123,6 +124,14 @@ export function DeckView({
   const { laser, toggleLaser, lastPointer } = useLaser(presenting !== null);
   const { media, openMedia, closeMedia } = useSlideMedia(deck, current, presenting !== null);
   const highlightRef = useRef<SlideHighlightHandle>(null);
+
+  /* The window's own button on macOS takes it out of full screen without asking
+     the presentation (`full_screen.rs`), which goes on in the window as after `F`. */
+  useWindowEvent('window:left-full-screen', () => {
+    if (presenting === 'fullscreen') {
+      onPresentPlace('window');
+    }
+  });
 
   /* One listener for both layouts. Outside a presentation a key typed into a
      field, or Space on a button (which presses it), is left where it was going;
