@@ -1,10 +1,10 @@
 ---
 id: TASK-81
 title: Hide the menu bar while a deck is presented full-screen on Windows and Linux
-status: To Do
+status: In Review
 assignee: []
 created_date: '2026-12-24T22:38:32Z'
-updated_date: '2026-12-24T22:42:37Z'
+updated_date: '2026-12-25T04:36:00Z'
 labels:
   - bug
 dependencies:
@@ -48,6 +48,49 @@ On Windows and Linux, a deck presented full-screen keeps the native menu bar (Fi
 - [ ] #3 With two windows open, only the presenting window's menu bar is hidden
 - [ ] #4 A presentation in the window, a window full-screen without presenting, and macOS behave as before
 - [ ] #5 Checked on Windows and Linux in a real build
-- [ ] #6 After a click on the slide, pressing a key draws no focus ring around the slide, in the Slides view and in a presentation, and the slide keys still work after that click
-- [ ] #7 A link on a slide and the previous / next buttons keep their focus ring when reached with Tab
+- [x] #6 After a click on the slide, pressing a key draws no focus ring around the slide, in the Slides view and in a presentation, and the slide keys still work after that click
+- [x] #7 A link on a slide and the previous / next buttons keep their focus ring when reached with Tab
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+着手時の判断: 
+- アクセラレータ: Windows の表は tauri のメッセージフックがメニューバーの有無と別に引く（そもそも WebView2 にフォーカスがある間は届かない）。Linux は GTK が画面に出ていないメニューのアクセラレータを止める見込みなので実測する。止まっても Ctrl+O 以外はページ側にも keydown の処理がある。Ctrl+O（フォルダーを開く）は発表中の操作ではないので補わない。
+- 順序: バーと全画面を別々の IPC で変えず、Rust の 1 コマンドがメインスレッドの 1 ターンで両方を変える。
+
+1. `src-tauri/src/window.rs`: `set_presentation_window(fullscreen, menu_bar)` を足す。呼んだウィンドウだけに効く。macOS では hide_menu / show_menu が何もしないので全画面だけが変わる。
+2. `DeckView` の `usePresentationWindow`: `setFullscreen` の 3 か所をこのコマンドに替える。すでに全画面のウィンドウで全画面の発表を始めたときもバーを隠す。ウィンドウ表示の発表では触らない。
+3. `slides.scss`: `.deck__stage` の outline を消す（自身のものだけ。リンクとボタンのリングは残る）。
+4. AGENTS.md / AGENTS.ja.md。
+5. Windows の実ビルドと、WSL の Ubuntu 24.04 で確認する。
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+## 実装の判断
+
+- 全画面とメニューバーを 1 つの Rust コマンド `set_presentation_window` で、メインスレッドの 1 ターンの中で変える。Windows で測ると、それでもバーだけが変わった大きさのフレームが 1 つ（約 17ms、高さ 20px の差）描かれる。SetMenu と全画面化がそれぞれ WM_SIZE を送るため。順序を逆にしても同じ数になるので、これ以上は追わなかった。
+- すでに全画面のウィンドウで全画面の発表を始めたときもバーを隠し、終わるとバーのある全画面に戻す。
+- ページから全画面を変える経路がこのコマンドだけになったので、capability の `core:window:allow-set-fullscreen` を外した。
+- 確認中に見つけて直したもの: 発表中に F5 を押すと WebView2 がページを再読み込みし、発表の後始末が走らないので、全画面のままメニューバーが無くなった。ページの読み込みが始まるたびにバーを出し直す。全画面のまま残る点は以前と同じ。
+- アクセラレータ: ページ側に keydown の処理が無いのは Ctrl+O だけ。発表中にフォルダーを開くことは無いので補わない。Windows の表は tauri のメッセージフックがバーの有無と別に引く（ソースで確認）。Linux でバーを隠している間に止まるかは未測定。
+- フォーカスリングは `.deck__stage` 自身の outline だけを消した。
+
+## 確認したこと（2026-12-25、Windows 11、フロントエンド同梱のデバッグビルド）
+
+CDP でキーとクリックを送り、Win32 の GetMenu とウィンドウの大きさを読んだ。
+- 全画面の発表: メニューなし、クライアント領域 1920x1080（ウィンドウと同じ）。
+- 終わり方: Esc、F でウィンドウへ、設定の表示（Ctrl+,）、ファイルがデッキでなくなる、Alt+← で別のファイルへ。どれもメニューが戻り、元の大きさに戻る。
+- 2 ウィンドウ: 発表している側だけメニューが消える。
+- ウィンドウでの発表、発表していない全画面のウィンドウ、その中でのウィンドウでの発表: メニューは残る。
+- 実キーの F5: 直す前はメニューが無いまま、直した後は戻る。
+- フォーカスリング: スライドをクリックしてキーを押すと `:focus-visible` は真のままで outline は none（既定に戻すと 1px auto）。スライド表示と発表の両方。スライドのキーは動く。Tab で着いたリンクと「次のスライド」にはリングが出る（スライド 1 では「前のスライド」は無効）。
+
+単体テスト 870 件、cargo test 141 件（WSL の Ubuntu 24.04。Windows ではテストの実行ファイルが起動しない既知の問題）。
+
+## 残り
+
+- AC #1〜#5 の Linux の実機確認と、#4 の macOS の確認。Linux 用のビルドがコンパイルできることだけは WSL で確かめた。
+<!-- SECTION:NOTES:END -->
