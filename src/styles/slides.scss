@@ -42,6 +42,10 @@
   contain: paint;
   background: $surface;
   border-radius: 8px;
+  // It takes the focus from a click only so that the slide keys arrive
+  // (`SlideStage` in DeckView); no key acts on it, so a ring would point at
+  // nothing. The links on a slide keep theirs.
+  outline: none;
 }
 
 .marpit {
