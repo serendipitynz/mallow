@@ -1,10 +1,10 @@
 ---
 id: TASK-82
 title: Keep the keys on the page after a window leaves full screen on macOS
-status: In Review
+status: Done
 assignee: []
 created_date: '2026-12-25T05:13:51Z'
-updated_date: '2026-12-25T08:49:00Z'
+updated_date: '2026-12-25T08:59:49Z'
 labels:
   - bug
 dependencies:
@@ -33,7 +33,7 @@ On macOS, a deck presented full-screen and moved to the window with `F` gets no 
 - [x] #2 After Escape or a modal ends a full-screen presentation, the keys work without a click
 - [x] #3 After leaving full screen with the window's own button, while presenting and while not, the keys work without a click
 - [x] #4 Leaving full screen takes the focus from no other window
-- [ ] #5 Windows and Linux behave as before
+- [x] #5 Windows and Linux behave as before
 - [x] #6 Checked on macOS in a real build
 <!-- AC:END -->
 
@@ -91,4 +91,15 @@ PR #176 をマージした `0cfc739` のフロントエンド同梱のデバッ�
 - 全画面で `F` を約 80ms 間隔で 4 回押すと全画面のままで、→ と Escape が効く。
 
 Linux は未確認なので、AC #5 は未完了のまま。
+
+## Linux の確認（2026-12-25、Ubuntu 24.04.5 arm64、GNOME 46 / Wayland、WebKitGTK 2.52.6、AC #5 の Linux 分）
+
+UTM（QEMU）の仮想マシンで、PR #176 をマージした `0cfc739` のフロントエンド同梱のデバッグビルドを使い、Windows と同じ手順で確かめた。キーは UTM の仮想キーボードから送り、始める前にスライド表示へ切り替えた 1 回を除いてクリックはしていない。キーごとに VM の画面を撮影して判定した。どれも期待どおりだったので、直前のコミット `a1a430b` とは比べていない。
+- 全画面の発表から `F` でウィンドウに出したあと、→ と ← でスライドが動き、1 回の `F` で全画面に戻り、Escape で発表が終わる。
+- 全画面の発表を Escape で終えたあと、元のウィンドウに戻り、← が効く。
+- 全画面の発表中に設定を開く（Ctrl+,）と全画面を抜け、Escape で設定を閉じたあと → が効く。
+- ウィンドウで始めた発表（Ctrl+Shift+Enter）を `F` で全画面、ウィンドウと変え、Escape で終わる。
+- 全画面で `F` を続けて 4 回押すと全画面のままで、→ と Escape が効く。
+
+TASK-81（PR #175）を含むビルドは、Linux ではこの手順で確かめていない。
 <!-- SECTION:NOTES:END -->
